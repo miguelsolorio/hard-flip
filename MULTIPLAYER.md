@@ -20,6 +20,8 @@ VITE_RELAY_URL=ws://127.0.0.1:8787 npm run build
 npm test
 npm run test:multiplayer
 node tests/peer-render.mjs
+TOUCH=1 node tests/peer-render.mjs
+SOFTWARE=1 node tests/peer-render.mjs
 npm run test:photo
 npm run test:audio
 npm run test:timed

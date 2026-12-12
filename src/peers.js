@@ -64,7 +64,7 @@ function contact(shadow, position, rotation, p, h) {
   uniforms.plant.value.set(0.29, step.z, p.mode === 'ride' ? step.weight * pushWeight(p.slope) : 0)
 }
 
-export function createPeers(park, camera, player, pool) {
+export function createPeers(park, camera, player, pool, software = false) {
   const peers = new Map()
   const frustum = new Frustum(), projection = new Matrix4(), sphere = new Sphere(new Vector3(), 1.7)
   const sight = new Line3(), closest = new Vector3(), anchor = new Vector3()
@@ -112,7 +112,7 @@ export function createPeers(park, camera, player, pool) {
       if (o.isMesh) {
         materials.add(o.material)
         // Keep depth writing for partially faded riders, including their boards.
-        o.material.alphaHash = true
+        o.material.transparent = true
       }
     })
     peer.materials = materials
@@ -131,7 +131,16 @@ export function createPeers(park, camera, player, pool) {
     sight.end.copy(player.position).add(up)
     const range = [92, 68, 46][tier]
     let requested = false
-    for (const peer of peers.values()) {
+    // CPU WebGL can spend hundreds of milliseconds drawing every skeleton.
+    // Prioritize two nearby visible guests there, keeping everyone on the map.
+    // Give already-visible riders a small bias to avoid swaps at equal distances.
+    let bodies = 0
+    const priority = ({marker, skater}) =>
+      Math.hypot(marker.x - player.position.x, marker.z - player.position.z) - (skater?.root.visible ? 1 : 0)
+    const candidates = software && peers.size > 2
+      ? [...peers.values()].sort((a, b) => priority(a) - priority(b))
+      : peers.values()
+    for (const peer of candidates) {
       const { position, rotation, p, fresh } = peer.buffer.sample(now)
       const { skater, shadow, marker } = peer
       const distance = camera.position.distanceTo(position)
@@ -148,7 +157,7 @@ export function createPeers(park, camera, player, pool) {
       // Keep a label at a shared spawn even if the models coincide. Hide the
       // body on the sight line from the chase camera to the local rider.
       sight.closestPointToPoint(sphere.center, true, closest)
-      const alpha = fresh * smoothstep(closest.distanceTo(sphere.center), 0.42, 1.12)
+      const alpha = fresh * smoothstep(closest.distanceTo(sphere.center), 0.42, 0.88)
         * (1 - smoothstep(distance, range - 9, range))
       anchor.copy(position)
       anchor.y += 2.05 - 0.38 * p.crouch
@@ -166,6 +175,11 @@ export function createPeers(park, camera, player, pool) {
         marker.screenX = (anchor.x + 1) * innerWidth / 2
         marker.screenY = (1 - anchor.y) * innerHeight / 2
         marker.visible = marker.alpha > 0 && Math.abs(anchor.x) < 1 && Math.abs(anchor.y) < 1 && Math.abs(anchor.z) < 1
+      }
+      if (software && (alpha <= 0.01 || bodies++ >= 2)) {
+        if (alpha > 0.01) marker.visible = false
+        peer.lastUpdate = 0
+        continue
       }
       if (!skater) {
         if (!requested && !peer.loading && !(peer.retryAt > now)) {
@@ -188,7 +202,7 @@ export function createPeers(park, camera, player, pool) {
         skater.update(!peer.lastUpdate || elapsed > 250 ? 0 : elapsed / 1000, p)
         peer.lastUpdate = now
       }
-      const cast = alpha > 0.88 && distance < (tier === 2 ? 8 : 22)
+      const cast = !software && alpha > 0.88 && distance < (tier === 2 ? 8 : 22)
       if (peer.cast !== cast) {
         peer.cast = cast
         skater.root.traverse((part) => { if (part.isMesh) part.castShadow = cast })

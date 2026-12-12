@@ -8,14 +8,17 @@ import { parsePose } from '../relay/src/protocol.js'
 
 const server = serve(0)
 await once(server, 'listening')
-const browser = await chromium.launch(process.platform === 'darwin'
+const reduced = Boolean(process.env.SOFTWARE)
+const mobile = reduced || Boolean(process.env.TOUCH)
+const device = reduced ? 'software-' : mobile ? 'touch-' : ''
+const browser = await chromium.launch(!reduced && process.platform === 'darwin'
   ? { channel: 'chromium', args: ['--use-angle=metal', '--ignore-gpu-blocklist'] }
   : { args: ['--enable-unsafe-swiftshader'] })
 const url = 'http://127.0.0.1:' + server.address().port + prefix
 const errors = []
 try {
-  for (const park of [0, 1, 2]) {
-    const page = await browser.newPage({ viewport: { width: 1152, height: 720 } })
+  for (const park of reduced ? [2] : mobile ? [1, 2, 3, 4, 5] : [0, 1, 2]) {
+    const page = await browser.newPage({ hasTouch: mobile, isMobile: mobile, viewport: mobile ? {width:390,height:600} : { width: 1152, height: 720 } })
     page.setDefaultTimeout(45000)
     const loaded = new Set()
     page.on('response', (r) => {
@@ -64,8 +67,8 @@ try {
         // Seven simultaneous, visible avatars using all three skater meshes.
         const offsets = [[-1.7, 1.1], [1.7, 1.3], [-3.9, 3.6], [3.9, 3.8], [0, 6], [-2.6, 9], [2.6, 9]]
         for (let i = 0; i < count - 1; i++) {
-          const [x, depth] = offsets[i]
-          const pose = overlap ? frame.pose : { ...frame.pose, x, z: frame.pose.z - depth }
+          const [x, depth] = offsets[mobile && i < 2 ? 1 - i : i]
+          const pose = overlap ? frame.pose : { ...frame.pose, x: frame.pose.x + x, z: frame.pose.z - depth }
           send({ type: 'pose', seq: ++seq, id: i + 2, pose })
         }
       })
@@ -83,29 +86,37 @@ try {
       if (size > 1) join(size)
       if (size > 1) await page.waitForSelector('#guestLabels [data-guest]:visible')
       await page.waitForTimeout(1600)
-      const sample = () => page.evaluate(async () => {
+      const sample = () => page.evaluate(async (frames) => {
         const samples = []
         let previous
-        for (let i = 0; i < 61; i++) {
+        for (let i = 0; i <= frames; i++) {
           const t = await new Promise(requestAnimationFrame)
           if (previous) samples.push(t - previous)
           previous = t
         }
         samples.sort((a, b) => a - b)
         const gl = document.getElementById('world').getContext('webgl2')
-        return { median: samples[30].toFixed(1), p95: samples[56].toFixed(1),
+        return { median: samples[Math.floor(frames / 2)].toFixed(1), p95: samples[Math.ceil(frames * 0.95) - 1].toFixed(1),
           size: [gl.drawingBufferWidth, gl.drawingBufferHeight],
           labels: document.querySelectorAll('#guestLabels [data-guest]:not([hidden])').length }
-      })
+      }, reduced ? 25 : 60)
       const stats = await sample()
       console.log('Park', park, 'riders', size, stats)
       if (size === 8) {
         assert.equal(loaded.size, 3)
-        assert.ok(stats.labels >= 4)
+        assert.ok(stats.labels >= (mobile ? 1 : 4))
       }
       if (process.env.SNAP) await page.screenshot({
-        path: 'review/multiplayer/fixture-park' + park + '-chase-' + size + '.jpg', quality: 94,
+        path: 'review/multiplayer/' + device + 'fixture-park' + park + '-chase-' + size + '.jpg', quality: 94,
       })
+      if (mobile && size===8 && !reduced) {
+        await page.keyboard.up('s')
+        await page.keyboard.down('w')
+        for (let i=0;i<5;i++) {
+          await page.waitForTimeout(160)
+          if (process.env.SNAP) await page.screenshot({path:'review/multiplayer/touch-park'+park+'-push-'+i+'.jpg', quality:90})
+        }
+      }
       if (!park) {
         await page.keyboard.press('r')
         await page.keyboard.up('s')

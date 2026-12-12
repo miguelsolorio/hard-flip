@@ -90,9 +90,17 @@ test('same park exchanges server-attributed poses, a second park stays isolated,
   assert.deepEqual(a.poses, [{ ...packet, id: 2 }])
   assert.deepEqual(b.poses, [])
   assert.deepEqual(other.poses, [])
-  b.socket.close()
+  const closed = once(b.socket, 'close', { signal: AbortSignal.timeout(1500) })
+  b.socket.close(1000, 'Paused')
+  const [code, reason] = await closed
+  assert.equal(code, 1000)
+  assert.equal(String(reason), 'Paused')
   await until(() => a.players.length === 1)
   assert.equal(a.players[0].id, 1)
+  assert.equal(a.socket.readyState, WebSocket.OPEN)
+  a.pong = false
+  a.socket.send('ping')
+  await until(() => a.pong)
 })
 
 test('only eight members admitted, full park is observable, freed slot can be reclaimed', async (t) => {
@@ -104,7 +112,9 @@ test('only eight members admitted, full park is observable, freed slot can be re
   assert.equal(extra.code, 4008)
   assert.equal(extra.id, undefined)
   const old = members.pop()
+  const emptyClose = once(old.socket, 'close', { signal: AbortSignal.timeout(1500) })
   old.socket.close()
+  assert.equal((await emptyClose)[0], 1005)
   await until(() => members.every((peer) => peer.players.length === 7))
   const replacement = connect(t, 1)
   await until(() => replacement.players.length === 8)

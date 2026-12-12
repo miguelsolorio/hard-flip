@@ -78,7 +78,7 @@ export async function createSession(canvas, [player, location], event, featuredT
   const lens = camera.clone()
   const skull = model?.scene.getObjectByName('head') ?? skater.rig.head
   const game = createGame(park, skater, camera, player, event)
-  const peers = import.meta.env?.MODE === 'standalone' ? null : createPeers(park, camera, skater.root, pool)
+  const peers = import.meta.env?.MODE === 'standalone' ? null : createPeers(park, camera, skater.root, pool, software)
   const bonus = createBonuses(park, location, game.state, event)
   const guide = createStarGuide(camera, game.state)
   function resize() {

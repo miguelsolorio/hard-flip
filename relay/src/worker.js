@@ -114,8 +114,13 @@ export class Park extends DurableObject {
     if (this.members.delete(socket)) this.roster()
   }
 
-  webSocketClose(socket) {
+  webSocketClose(socket, code, reason) {
     this.leave(socket)
+    // Hibernatable sockets require an explicit reply to the peer's close frame.
+    // An abrupt disconnect has no frame. An empty frame must stay empty.
+    if (code === 1006) return
+    if (code >= 1000 && code < 5000 && ![1004, 1005, 1015].includes(code)) socket.close(code, reason)
+    else socket.close()
   }
 
   webSocketError(socket) {

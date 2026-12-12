@@ -4,7 +4,7 @@
 
 ## Skate together
 
-In the online build, choose the same location and press **Skate now**. Free Skate and 2 Min Session share one room for each of the six parks. Up to eight guests can ride together. Green numbers identify other riders on the map. Your scores, timer, collisions, stars and breakable scenery stay local.
+In the online build, choose the same location and press **Skate now**. Free Skate and 2 Min Session share one room for each of the six parks. Up to eight guests can ride together. Green numbers identify other riders on the map. On software-only WebGL, the game draws up to two nearby guests in 3D and tracks everyone on the map. Your scores, timer, collisions, stars and breakable scenery stay local.
 
 **Online** shares your selected rider and movement with the other guests. Switch to **Solo** from home or Pause to remember that preference on this device. Leaving the run, pausing or opening the map or camera releases your place. The map shows a snapshot of guests at pause. Resume to reconnect. If a park fills up or the service goes offline, you can keep skating while the game retries. The standalone download always runs solo and contains no multiplayer connection.
 

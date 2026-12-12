@@ -16,18 +16,26 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [game, modes, multiplayer]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - run: npm ci && npm ci --prefix relay
-      - run: npm --prefix relay test && npm --prefix relay run check
+      - if: matrix.suite == 'multiplayer'
+        run: npm --prefix relay test && npm --prefix relay run check
       - run: npx playwright install --with-deps chromium
       - run: VITE_RELAY_URL=ws://127.0.0.1:8787 npm run build
-      - run: npm test
-      - run: npm run test:audio && npm run test:photo && npm run test:timed
+      - if: matrix.suite == 'game'
+        run: npm test
+      - if: matrix.suite == 'modes'
+        run: npm run test:audio && npm run test:photo && npm run test:timed
       - name: Test the production bundle with a local relay
+        if: matrix.suite == 'multiplayer'
         run: |
           npm run relay > "$RUNNER_TEMP/relay.log" 2>&1 &
           curl --retry 15 --retry-delay 1 --retry-connrefused --fail http://127.0.0.1:8787/health

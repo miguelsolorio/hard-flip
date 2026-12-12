@@ -45,7 +45,7 @@ export function joinPark(engine, park, rider, status) {
       clearInterval(interval)
       if (socket) {
         socket.onclose = socket.onmessage = socket.onerror = null
-        socket.close()
+        socket.close(1000)
       }
       for (const number of players.keys()) remove(number)
     }
