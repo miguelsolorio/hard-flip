@@ -10,7 +10,7 @@ const server = serve(0)
 await once(server, 'listening')
 const base = 'http://127.0.0.1:' + server.address().port + prefix
 const errors = [], browsers = []
-const options = process.platform === 'darwin'
+const options = process.platform === 'darwin' && !process.env.SOFTWARE
   ? { channel:'chromium', args:['--use-angle=metal','--ignore-gpu-blocklist'] }
   : { args:['--enable-unsafe-swiftshader'] }
 const shot = async (page, name) => {
@@ -108,9 +108,13 @@ try {
   await a.waitForFunction(()=>Math.abs(window.received.filter(m=>m.pose).at(-1)?.pose.x-window.framesSent.at(-1)?.pose.x)>0.75)
   await shot(a,'two-riders')
   await shot(b,'two-touch')
+  // A slow renderer can carry the steering input all the way up the wall.
+  // Reset to a known flat takeoff for the cross-client kickflip assertion.
+  await b.keyboard.press('r')
   await b.keyboard.up('s')
   await b.keyboard.press('j')
-  await a.waitForFunction(()=>window.received.some(m=>m.pose?.p.trick))
+  await b.waitForFunction(()=>window.framesSent.some(m=>m.pose?.p.trick==='Kickflip'))
+  await a.waitForFunction(()=>window.received.some(m=>m.pose?.p.trick==='Kickflip'))
   await a.keyboard.press('m')
   await a.waitForSelector('.mapSnapshot')
   await waitCount(b,1)

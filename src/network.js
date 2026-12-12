@@ -9,7 +9,12 @@ try {
   if (localStorage.getItem(key) === 'off') onlineEnabled = false
 } catch { /* Private storage can be disabled. */ }
 
-let cancel
+let cancel, sendFrame
+// Sample after simulation, before the next animation frame can replace a
+// short trick. Timers alone can miss the whole flip on a saturated renderer.
+export function publishPose() {
+  sendFrame?.()
+}
 export function leavePark() {
   cancel?.()
   cancel = undefined
@@ -42,6 +47,7 @@ export function joinPark(engine, park, rider, status) {
       players.delete(number)
     }
     function teardown() {
+      sendFrame = undefined
       clearInterval(interval)
       if (socket) {
         socket.onclose = socket.onmessage = socket.onerror = null
@@ -65,7 +71,7 @@ export function joinPark(engine, park, rider, status) {
       return
     }
     socket.onclose = event => lost(event.code)
-    function tick() {
+    function tick(frame = false) {
       const now = performance.now()
       if (now - lastSeen > (id ? 25000 : 10000)) return lost()
       if (!id || socket.readyState !== WebSocket.OPEN || socket.bufferedAmount > 8192) return
@@ -73,13 +79,14 @@ export function joinPark(engine, park, rider, status) {
         socket.send('ping')
         nextPing = now + 15000
       }
-      if (players.size < 2 || now < nextPose) return
+      if (!frame || players.size < 2 || now < nextPose) return
       const pose = engine.localPose()
       if (!pose) return
       socket.send(JSON.stringify({type:'pose', seq: ++sequence, pose}))
-      nextPose = now + 90
+      nextPose = now + 100
     }
-    interval = setInterval(tick, 100)
+    interval = setInterval(tick, 1000)
+    sendFrame = () => tick(true)
     socket.onmessage = ({data}) => {
       if (typeof data !== 'string' || data.length > 4096) return
       lastSeen = performance.now()
@@ -100,7 +107,7 @@ export function joinPark(engine, park, rider, status) {
         failures = 0
         report('online', id, players.size)
         nextPose = 0
-        tick()
+        tick(true)
       } else if (msg?.type === 'pose' && msg.id !== id) {
         const peer = players.get(msg.id)
         if (!peer || !(msg.seq > peer.seq)) return

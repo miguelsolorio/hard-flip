@@ -1,6 +1,6 @@
 import { locations } from './locations.js'
 import { createGamepadReader } from './gamepad.js'
-import { onlineAvailable, onlineEnabled, setOnline, joinPark, leavePark } from './network.js'
+import { onlineAvailable, onlineEnabled, setOnline, joinPark, leavePark, publishPose } from './network.js'
 import { drawGuests, parkStatus } from './onlineUI.js'
 import { bindTouch } from './touch.js'
 import { openPhoto } from './photo.js'
@@ -920,6 +920,7 @@ function frame(t) {
   taps.clear()
   engine.state.overtime = seconds <= 0
   engine.update(Math.min(dt, 0.25), input)
+  if (onlineAvailable) publishPose()
   audio.roll(engine.state)
   if (choices[2] === 0) seconds -= dt
   updateHUD()

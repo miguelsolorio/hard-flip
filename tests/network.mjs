@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { createServer } from 'vite'
 Object.defineProperty(globalThis, 'localStorage', { value: { getItem:()=>null, setItem:()=>{} }, configurable:true })
 const vite = await createServer({ configFile:false, server:{middlewareMode:true,hmr:false,watch:null}, optimizeDeps:{noDiscovery:true} })
-const { joinPark, leavePark, setOnline } = await vite.ssrLoadModule('/src/network.js')
+const { joinPark, leavePark, setOnline, publishPose } = await vite.ssrLoadModule('/src/network.js')
 await vite.close()
 let now = 0, tick, retry, state
 const sockets = [], removed = []
@@ -45,6 +45,12 @@ try {
   assert.deepEqual(s.sent,['ping'],'no pose traffic while alone')
   s.receive({...roster,players:[...roster.players,{id:2,rider:1}]})
   assert.equal(JSON.parse(s.sent[1]).type,'pose')
+  now+=250
+  engine.localPose=()=>({p:{trick:'Kickflip'}})
+  publishPose()
+  publishPose()
+  assert.equal(s.sent.length,3)
+  assert.equal(JSON.parse(s.sent.at(-1)).pose.p.trick,'Kickflip')
   now+=25100
   tick()
   assert.equal(state,'offline')
