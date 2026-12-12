@@ -1,0 +1,31 @@
+{
+  "name": "hard-flip",
+  "version": "1.0.0",
+  "description": "An original arcade skateboarding game",
+  "scripts": {
+    "test": "node tests/gamepad-input.mjs && node tests/network.mjs && node tests/peers.mjs && node tests/mechanics.mjs && node tests/loop-entry.mjs && node tests/grinds.mjs && node tests/obstacles.mjs && node tests/motion.mjs && node tests/rider-meshes.mjs && node tests/parks.mjs && node tests/locations.mjs && node tests/gamepad.mjs && node tests/overtime.mjs && node tests/gallery.mjs && node tests/smoke.mjs",
+    "dev": "vite",
+    "build": "vite build --base=./ && node scripts/standalone.mjs",
+    "preview": "vite preview",
+    "test:audio": "node tests/rewards.mjs && node tests/radio.mjs",
+    "test:photo": "node tests/photo.mjs",
+    "test:timed": "node tests/timed.mjs",
+    "test:multiplayer": "node tests/multiplayer.mjs",
+    "relay": "npm --prefix relay run dev",
+    "preview:site": "node scripts/serve.mjs"
+  },
+  "type": "module",
+  "dependencies": {
+    "@fontsource/anton": "^5.3.1",
+    "@fontsource/barlow": "^5.3.1",
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/permanent-marker": "^5.3.1",
+    "lucide": "^1.90.0",
+    "three": "^0.187.0",
+    "vite": "^8.4.2"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.0"
+  },
+  "private": true
+}

@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no"
+    />
+    <meta name="theme-color" content="#101011" />
+    <link rel="icon" href="/hardflip.webp" />
+    <link rel="preload" href="/kick.webp" as="image" />
+    <link rel="preload" href="/hardflip.webp" as="image" />
+    <title>Hard Flip — Arcade Skateboarding</title>
+  </head>
+  <body>
+    <main id="home">
+      <div class="art"></div>
+      <div class="toolbar">
+        <button id="onlineToggle" class="chip" data-action="online" aria-label="Online multiplayer" hidden>
+          <kbd class="padOnly">LB</kbd><i data-icon="UsersRound"></i><span>Online</span>
+        </button>
+        <button class="chip" data-action="features" aria-label="29 features" title="29 features">
+          <i data-icon="LayoutGrid"></i><span>29 features</span>
+        </button>
+        <button class="chip" data-action="guide"><i data-icon="Gamepad2"></i><span>Controls</span></button>
+        <button class="chip sound" data-action="sound" title="Sound &amp; radio" aria-label="Sound &amp; radio">
+          <i data-icon="Volume2"></i>
+        </button>
+        <button class="chip full" data-action="fullscreen" title="Fullscreen">
+          <i data-icon="Maximize"></i>
+        </button>
+      </div>
+      <div class="setup">
+        <h1><img src="/hardflip.webp" alt="Hard Flip" /></h1>
+        <div id="choices"></div>
+        <button class="play" data-action="start">
+          <span>Skate now</span><i data-icon="ChevronsRight"></i>
+        </button>
+      </div>
+      <div class="footer">
+        <div class="shortcuts">
+          <div><kbd>↑</kbd><kbd>↓</kbd> Navigate</div>
+          <div><kbd>←</kbd><kbd>→</kbd> Change</div>
+          <div><kbd id="selectKey">Enter</kbd> Select</div>
+          <div class="padOnly"><kbd>X</kbd> Controls</div>
+        </div>
+        <button class="controller" data-action="controller" aria-live="polite">
+          <i data-icon="Gamepad2"></i><span id="controllerStatus">Press a controller button</span>
+        </button>
+        <button class="record" data-action="records">
+          <kbd class="padOnly">Y</kbd>
+          <i data-icon="Trophy"></i><span>High score</span> <b id="recordScore">0</b>
+        </button>
+      </div>
+    </main>
+    <div id="game" hidden>
+      <canvas id="world"></canvas>
+      <section id="hud">
+        <div id="guestLabels" aria-hidden="true"></div>
+        <div class="scoreBoard">
+          <div class="score"><span>Score</span><b id="score">0</b></div>
+          <div class="special"><i id="specialFill"></i><span id="specialText">Special</span></div>
+        </div>
+        <div id="clock"></div>
+        <div class="toolbar">
+          <button class="chip" data-action="pauseGuide" title="Controls"><i data-icon="Gamepad2"></i></button>
+          <button class="chip" data-action="pause" title="Pause"><i data-icon="Pause"></i></button>
+        </div>
+        <div id="stars" title="Collect all 25 stars"><span>★</span> <b>0 / 25</b></div>
+        <div id="starGuide" aria-hidden="true" hidden>
+          <svg viewBox="0 0 48 48" width="42" height="42">
+            <defs>
+              <linearGradient id="starGold" x2="0" y2="1">
+                <stop stop-color="#fffbd3"/><stop offset=".55" stop-color="#ffdf38"/><stop offset="1" stop-color="#ff8707"/>
+              </linearGradient>
+            </defs>
+            <path d="M24 2 31 16 46 18 35 29 38 45 24 37 10 45 13 29 2 18 17 16Z
+                     M24 14 20 22 13 23 19 28 18 35 24 31 30 35 29 28 35 23 28 22Z"
+                  fill="url(#starGold)" stroke="#fff5af" stroke-width="1.3" stroke-linejoin="round" fill-rule="evenodd"/>
+          </svg>
+          <b></b>
+        </div>
+        <div id="meter" hidden>
+          <div><i></i></div>
+          <span></span>
+        </div>
+        <div id="combo"></div>
+        <div id="banner"></div>
+        <div id="coach" hidden>
+          <b>3× combo</b>
+          <div id="steps"></div>
+          <button data-action="dismiss" aria-label="Dismiss combo tip" title="Dismiss combo tip">×</button>
+        </div>
+        <div id="tips"></div>
+        <div id="touch" hidden>
+          <div id="joystick" role="group" aria-label="Joystick. Drag up to push, down to brake, left or right to steer.">
+            <i></i><i></i><i></i><i></i>
+            <span class="thumbstick"></span>
+          </div>
+          <div class="actions" role="group" aria-label="Skate actions">
+            <button data-code="KeyU" aria-label="Special">★</button>
+            <button data-code="KeyI">Manual</button>
+            <button data-code="KeyL">Grind</button>
+            <button data-code="KeyJ">Flip</button>
+            <button data-code="KeyK">Grab</button>
+            <button data-code="Space">Ollie</button>
+          </div>
+        </div>
+      </section>
+    </div>
+    <dialog id="dialog"></dialog>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

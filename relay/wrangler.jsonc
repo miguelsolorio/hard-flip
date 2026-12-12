@@ -1,0 +1,18 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "hard-flip-live",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "send_metrics": false,
+  "durable_objects": {
+    "bindings": [{ "name": "PARKS", "class_name": "Park" }]
+  },
+  "exports": {
+    "Park": { "type": "durable-object", "storage": "sqlite" }
+  },
+  "ratelimits": [
+    { "name": "JOINS", "namespace_id": "81571", "simple": { "limit": 40, "period": 10 } }
+  ]
+}

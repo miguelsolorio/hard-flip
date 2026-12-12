@@ -1,0 +1,68 @@
+name: Hard Flip
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Check the FTPS manifest without publishing changes'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci && npm ci --prefix relay
+      - run: npm --prefix relay test && npm --prefix relay run check
+      - run: npx playwright install --with-deps chromium
+      - run: VITE_RELAY_URL=ws://127.0.0.1:8787 npm run build
+      - run: npm test
+      - run: npm run test:audio && npm run test:photo && npm run test:timed
+      - name: Test the production bundle with a local relay
+        run: |
+          npm run relay > "$RUNNER_TEMP/relay.log" 2>&1 &
+          curl --retry 15 --retry-delay 1 --retry-connrefused --fail http://127.0.0.1:8787/health
+          npm run test:multiplayer
+
+  build:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.VITE_RELAY_URL != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Build the hosted game
+        env:
+          VITE_RELAY_URL: ${{ vars.VITE_RELAY_URL }}
+        run: |
+          [[ "$VITE_RELAY_URL" =~ ^wss://hard-flip-live\.[a-z0-9-]+\.workers\.dev$ ]]
+          npm run build
+          ! grep -Fq 'new WebSocket(' Hard-Flip.html
+      - uses: actions/upload-artifact@v7
+        with:
+          name: hard-flip-game
+          path: dist/
+          retention-days: 1
+  deploy:
+    needs: build
+    uses: miguelsolorio/miguelsolorio.com/.github/workflows/deploy-project.yml@master
+    with:
+      slug: hard-flip
+      artifact: hard-flip-game
+      dry_run: ${{ inputs.dry_run == true }}
+    secrets:
+      FTP_SERVER: ${{ secrets.FTP_SERVER }}
+      FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+      FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}

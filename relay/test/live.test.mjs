@@ -1,0 +1,150 @@
+import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { after, before, test } from 'node:test'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { unstable_dev } from 'wrangler'
+import WebSocket from 'ws'
+import { parsePose } from '../src/protocol.js'
+
+let worker, base
+const origin = 'https://miguelsolorio.com'
+before(async () => {
+  // Exercise the actual production bindings locally, including the strict origin policy.
+  worker = await unstable_dev('src/worker.js', {
+    local: true, port: 0, inspectorPort: 0, persist: false, logLevel: 'error',
+    experimental: { disableExperimentalWarning: true, watch: false, disableDevRegistry: true },
+  })
+  base = 'ws://127.0.0.1:' + worker.port
+})
+after(async () => worker?.stop())
+
+const packet = {
+  type: 'pose', seq: 1,
+  pose: {
+    x: 1, y: 2, z: -3, q: [0, 0, 0, 1], epoch: 0,
+    p: {
+      time: 1, mode: 'air', speed: 6, vy: -7, turn: 0, crouch: 0, push: 0, trick: 'Indy',
+      trickProgress: 0.6, airProgress: 0.7, airTime: 0.5, launchSpeed: 9, popped: true,
+      clearance: 1, spinning: -1, slope: 0, impactAge: 2, impact: 0, landing: 0, balance: 0,
+      flail: 0, fallTime: 0, fallSide: 1, fallImpact: 0, bailProgress: 0, switched: true,
+    },
+  },
+}
+const stringify = JSON.stringify
+
+async function until(fn) {
+  const deadline = Date.now() + 4000
+  while (!fn()) {
+    if (Date.now() > deadline) assert.fail('Timed out waiting for ' + fn)
+    await sleep(10)
+  }
+}
+
+function connect(t, park, rider = 0, site = origin) {
+  const socket = new WebSocket(base + '/v1/parks/' + park + '?rider=' + rider, { origin: site })
+  const peer = { socket, poses: [], players: [] }
+  socket.on('message', (buffer) => {
+    if (String(buffer) === 'pong') return (peer.pong = true)
+    const msg = JSON.parse(buffer)
+    if (msg.type === 'welcome') peer.id = msg.id
+    else if (msg.type === 'roster') peer.players = msg.players
+    else peer.poses.push(msg)
+  })
+  socket.on('close', (code) => (peer.code = code))
+  t.after(() => socket.close())
+  return peer
+}
+
+test('health and allowlist restrict production to two website origins, six parks and three riders', async () => {
+  const http = base.replace('ws:', 'http:')
+  assert.deepEqual(await (await fetch(http + '/health')).json(), { ok: true })
+  assert.equal((await fetch(http + '/v1/parks/0?rider=0')).status, 426)
+  for (const [path, site, status] of [
+    ['/v1/parks/0?rider=0', 'http://127.0.0.1:4178', 403],
+    ['/v1/parks/0?rider=0', origin + '.invalid', 403],
+    ['/v1/parks/0?rider=0', undefined, 403],
+    ['/v2/parks/0?rider=0', origin, 404],
+    ['/v1/parks/6?rider=0', origin, 404],
+    ['/v1/parks/1?rider=3', origin, 400],
+    ['/v1/parks/1?rider=1&rider=2', origin, 400],
+  ]) {
+    const socket = new WebSocket(base + path, { origin: site })
+    const [, response] = await once(socket, 'unexpected-response')
+    response.resume()
+    assert.equal(response.statusCode, status)
+  }
+})
+
+test('same park exchanges server-attributed poses, a second park stays isolated, heartbeat and disconnect work', async (t) => {
+  const a = connect(t, 0)
+  await until(() => a.id === 1)
+  a.socket.send('ping')
+  await until(() => a.pong)
+  const b = connect(t, 0, 2, 'https://www.miguelsolorio.com')
+  const other = connect(t, 3)
+  await until(() => b.players.length === 2 && a.players.length === 2 && other.players.length === 1)
+  assert.deepEqual(a.players, [{ id: 1, rider: 0 }, { id: 2, rider: 2 }])
+  assert.deepEqual(a.players, b.players)
+  b.socket.send(stringify(packet))
+  await until(() => a.poses.length === 1)
+  assert.deepEqual(a.poses, [{ ...packet, id: 2 }])
+  assert.deepEqual(b.poses, [])
+  assert.deepEqual(other.poses, [])
+  b.socket.close()
+  await until(() => a.players.length === 1)
+  assert.equal(a.players[0].id, 1)
+})
+
+test('only eight members admitted, full park is observable, freed slot can be reclaimed', async (t) => {
+  const members = Array.from({ length: 8 }, (_, i) => connect(t, 1, i % 3))
+  await until(() => members.every((peer) => peer.players.length === 8))
+  assert.equal(new Set(members.map((m) => m.id)).size, 8)
+  const extra = connect(t, 1)
+  await until(() => extra.code)
+  assert.equal(extra.code, 4008)
+  assert.equal(extra.id, undefined)
+  const old = members.pop()
+  old.socket.close()
+  await until(() => members.every((peer) => peer.players.length === 7))
+  const replacement = connect(t, 1)
+  await until(() => replacement.players.length === 8)
+  assert.equal(replacement.id, old.id)
+})
+
+test('invalid frames, forged identity, replay and flood are rejected without affecting others', async (t) => {
+  const witness = connect(t, 2)
+  await until(() => witness.id)
+  for (const bad of ['{', 'x'.repeat(2049), Buffer.from([1]), stringify({ ...packet, id: 1 })]) {
+    const peer = connect(t, 2)
+    await until(() => peer.id)
+    peer.socket.send(bad)
+    await until(() => peer.code)
+    assert.equal(peer.code, 1008)
+  }
+  assert.equal(witness.poses.length, 0)
+  const replay = connect(t, 2)
+  await until(() => replay.id)
+  replay.socket.send(stringify(packet))
+  replay.socket.send(stringify(packet))
+  await until(() => replay.code)
+  assert.equal(replay.code, 1008)
+  const flood = connect(t, 2)
+  await until(() => flood.id)
+  for (let seq = 0; seq < 60; seq++) flood.socket.send(stringify({ ...packet, seq }))
+  await until(() => flood.code)
+  assert.equal(flood.code, 1008)
+  await until(() => witness.players.length === 1)
+  assert.equal(witness.socket.readyState, WebSocket.OPEN)
+})
+
+test('pose validator checks shape, finite bounded values, quaternions and approved names', () => {
+  assert.deepEqual(parsePose(stringify(packet)), packet)
+  for (const changes of [{ x: 200 }, { y: '1' }, { z: null }, { epoch: -1 }, { q: [0, 0, 0, 0] }, { name: 'a' }]) {
+    assert.equal(parsePose(stringify({ ...packet, pose: { ...packet.pose, ...changes } })), null)
+  }
+  for (const changes of [{ mode: 'other' }, { trick: 'other' }, { speed: -1 }, { switched: 1 }, { chat: 'a' }]) {
+    const p = { ...packet.pose.p, ...changes }
+    assert.equal(parsePose(stringify({ ...packet, pose: { ...packet.pose, p } })), null)
+  }
+  assert.equal(parsePose(stringify(packet).replace('"speed":6', '"speed":1e309')), null)
+})

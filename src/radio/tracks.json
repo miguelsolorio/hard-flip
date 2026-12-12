@@ -1,0 +1,57 @@
+{
+  "punk1": {
+    "title": "Gingham",
+    "artist": "Shibuya Terminal",
+    "source": "https://freemusicarchive.org/music/shibuya-terminal/short-fiction/gingham/",
+    "sha256": "de6e00528c65ee3dc43ebb2d690a2a5a8b1d0dbcee025e2affa61674a70292ee",
+    "start": 11.49,
+    "end": 104.3,
+    "speed": 1.05
+  },
+  "punk2": {
+    "title": "An Impressive Stack of Mattresses",
+    "artist": "Gagmesharkoff",
+    "source": "https://freemusicarchive.org/music/gagmesharkoff/single/an-impressive-stack-of-mattresses/",
+    "sha256": "68bd13c30d40a1d7fc435ea695c1c058731cda1680f6c51fc50e32bdb2077e0f",
+    "start": 0,
+    "end": 92,
+    "speed": 1
+  },
+  "punk3": {
+    "title": "Storm Surge",
+    "artist": "Lemon Knife",
+    "source": "https://freemusicarchive.org/music/lemon-knife/songs-about-water-and-death/storm-surge/",
+    "sha256": "9d3c0fb91186fb11c6e3f3272a6a9ce5dd0b2ca487bd028d08b4b3a9058beba4",
+    "start": 0,
+    "end": 134.62,
+    "speed": 1
+  },
+  "hip1": {
+    "title": "Gotta Move On (Radio Edit)",
+    "artist": "Creepzz",
+    "source": "https://freemusicarchive.org/music/creepzz/single/gotta-move-on-radio-edit/",
+    "sha256": "78c9f2b3abb9b44cf4cf19df7a541493eb5c6717ca56403dfce72368bc38840d",
+    "start": 42.55,
+    "end": 123,
+    "speed": 1.04
+  },
+  "hip2": {
+    "title": "Territorial",
+    "artist": "JMHBM (Beat Mekanik)",
+    "source": "https://freemusicarchive.org/music/beat-mekanik/single/territorial/",
+    "sha256": "d4364ea51f53eb0e2696426809a02290ed05da70bfa026a5bdbc2227316c7d2c",
+    "start": 13,
+    "end": 103.5,
+    "speed": 1
+  },
+  "hip3": {
+    "title": "Working",
+    "artist": "Tiga Maine feat. Ms. Toi",
+    "source": "https://freemusicarchive.org/music/tiga-maine/single/working-ft-ms-toi-1/",
+    "sha256": "e74bbb16fd2632b147a0ac5ead07450741b038f5e87a3def5ad67e968ad68d6c",
+    "start": 21.45,
+    "end": 111.9,
+    "speed": 1.065,
+    "producer": "Deejay Boe"
+  }
+}
