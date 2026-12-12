@@ -94,14 +94,33 @@ try {
   assert.equal(await a.locator('#clock').innerText().then(t=>t.toLowerCase()), 'free skate')
   await Promise.all([a,b].map(p=>p.waitForFunction(()=>window.received.some(e=>e.type==='pose'))))
   console.log('Two-way poses across modes, third player isolated')
-  await b.keyboard.up('s')
-  await b.keyboard.down('w')
-  await b.keyboard.down('d')
-  await b.waitForFunction(()=>Math.abs(window.framesSent.at(-1)?.pose.q[1])>0.19)
-  await b.keyboard.up('d')
-  await a.waitForFunction(()=>Math.abs(window.received.filter(m=>m.pose).at(-1)?.pose.x-window.framesSent.at(-1)?.pose.x)>1.25)
-  await b.keyboard.up('w')
-  await b.keyboard.down('s')
+  // Release steering in the rider's own browser on a simulation frame.
+  // Waiting for the observing browser to acknowledge each input can send a
+  // rider up and over the wall on CPU WebGL before the brake arrives.
+  await b.evaluate(async () => {
+    const key = (code,down) => dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', {code}))
+    const frame = () => new Promise(requestAnimationFrame)
+    const epoch = window.framesSent.at(-1).pose.epoch
+    key('KeyS',false)
+    key('KeyR',true)
+    key('KeyR',false)
+    key('KeyD',true)
+    let turning = true
+    for (let i=0; i<140; i++) {
+      await frame()
+      const pose = window.framesSent.at(-1).pose
+      if (pose.epoch === epoch) continue
+      if (turning && Math.abs(pose.q[1])>0.17) {
+        key('KeyD',false)
+        turning=false
+      }
+      if (!turning && pose.x>1.1) {
+        key('KeyS',true)
+        return
+      }
+    }
+    throw Error('Failed to steer away from the drop-in')
+  })
   await a.waitForSelector('#guestLabels [data-guest]:visible')
   await a.waitForTimeout(1800)
   await waitCount(a,2)
@@ -155,7 +174,7 @@ try {
 } catch(error) {
   console.error(errors)
   for(const b of browsers) for(const p of b.contexts()[0]?.pages() || []) {
-    console.error(await p.evaluate(()=>[document.querySelector('#parkStatus')?.outerHTML,document.querySelector('dialog[open]')?.innerText,window.received?.slice(-1),window.framesSent?.slice(-1)]))
+    console.error(await p.evaluate(()=>[document.querySelector('#parkStatus')?.outerHTML,document.querySelector('dialog[open]')?.innerText,JSON.stringify(window.received?.slice(-1)),JSON.stringify(window.framesSent?.slice(-1))]))
   }
   throw error
 } finally {
