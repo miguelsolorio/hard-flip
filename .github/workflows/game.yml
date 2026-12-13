@@ -42,7 +42,6 @@ jobs:
           npm run test:multiplayer
 
   build:
-    needs: verify
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.VITE_RELAY_URL != ''
     runs-on: ubuntu-latest
     steps:
@@ -63,13 +62,27 @@ jobs:
           name: hard-flip-game
           path: dist/
           retention-days: 1
-  deploy:
+  # Check the destination with the exact artifact while browser tests run.
+  # This job can only preview the file list. Publishing still needs every suite.
+  preview:
     needs: build
     uses: miguelsolorio/miguelsolorio.com/.github/workflows/deploy-project.yml@master
     with:
       slug: hard-flip
       artifact: hard-flip-game
-      dry_run: ${{ inputs.dry_run == true }}
+      dry_run: true
+    secrets:
+      FTP_SERVER: ${{ secrets.FTP_SERVER }}
+      FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+      FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+  deploy:
+    needs: [verify, preview]
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run)
+    uses: miguelsolorio/miguelsolorio.com/.github/workflows/deploy-project.yml@master
+    with:
+      slug: hard-flip
+      artifact: hard-flip-game
+      dry_run: false
     secrets:
       FTP_SERVER: ${{ secrets.FTP_SERVER }}
       FTP_USERNAME: ${{ secrets.FTP_USERNAME }}

@@ -23,6 +23,8 @@ async function open(rider, mode, mobile = false) {
   browsers.push(browser)
   const page = await browser.newPage({
     viewport:mobile ? {width:390,height:844} : {width:1152,height:720},
+    // Keep both viewports, but reduce the CPU drawing cost on hosted Linux.
+    deviceScaleFactor:process.env.CI && process.platform === 'linux' ? 0.5 : 1,
     hasTouch:mobile,isMobile:mobile,
   })
   page.setDefaultTimeout(60000)
@@ -134,6 +136,19 @@ try {
   await b.keyboard.press('j')
   await b.waitForFunction(()=>window.framesSent.some(m=>m.pose?.p.trick==='Kickflip'))
   await a.waitForFunction(()=>window.received.some(m=>m.pose?.p.trick==='Kickflip'))
+  // The timed session uses wall time, including time spent waiting for the
+  // other browser to render. Use Free Skate for the remaining lifecycle tests.
+  await b.keyboard.press('Escape')
+  await waitCount(a,1)
+  const departed = await a.evaluate(()=>window.received.length)
+  await b.click('dialog [data-action=end]')
+  await b.click('dialog [data-action=home]')
+  await b.click('[data-action=change][data-idx="2"][data-step="1"]')
+  await b.click('#home [data-action=start]')
+  await Promise.all([waitCount(a,2),waitCount(b,2)])
+  await a.waitForFunction(mark=>window.received.slice(mark).some(m=>m.type==='pose'),departed)
+  assert.equal((await b.locator('#clock').innerText()).toLowerCase(),'free skate')
+  console.log('Cross-mode kickflip and timed to free transition passed')
   await a.keyboard.press('m')
   await a.waitForSelector('.mapSnapshot')
   await waitCount(b,1)
