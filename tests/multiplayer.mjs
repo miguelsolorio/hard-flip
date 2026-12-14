@@ -95,6 +95,11 @@ try {
   await Promise.all([waitCount(a,2),waitCount(b,2)])
   assert.equal(await a.locator('#clock').innerText().then(t=>t.toLowerCase()), 'free skate')
   await Promise.all([a,b].map(p=>p.waitForFunction(()=>window.received.some(e=>e.type==='pose'))))
+  for (const page of [a,b]) {
+    const first = await page.evaluate(()=>window.received.find(e=>e.type==='pose').pose.p)
+    assert.equal(typeof first.darkslide, 'number')
+    assert.equal(typeof first.landingQuality, 'string')
+  }
   console.log('Two-way poses across modes, third player isolated')
   // Release steering in the rider's own browser on a simulation frame.
   // Waiting for the observing browser to acknowledge each input can send a

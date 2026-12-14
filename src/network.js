@@ -28,6 +28,16 @@ export function setOnline(enabled) {
   } catch { /* Keep the choice for this page. */ }
 }
 
+// Older relays close the socket on unknown fields or trick names. Adapt only
+// the outgoing animation, leaving the local simulation and replay untouched.
+function legacyPose(pose) {
+  const { darkslide, landingQuality, ...p } = pose.p
+  if (p.mode === 'wallride') p.mode = 'ride'
+  if (p.trick === 'Darkslide') p.trick = 'Boardslide'
+  else if (['Wallride', 'Clock Out', 'Afterimage'].includes(p.trick)) p.trick = ''
+  return { ...pose, p }
+}
+
 export function joinPark(engine, park, rider, status) {
   leavePark()
   if (!onlineEnabled) {
@@ -39,7 +49,7 @@ export function joinPark(engine, park, rider, status) {
   function connect() {
     if (stopped) return
     report('connecting')
-    let id = 0, sequence = 0, nextPose = 0, interval, socket
+    let id = 0, sequence = 0, nextPose = 0, interval, socket, extended = false
     const players = new Map()
     let lastSeen = performance.now(), nextPing = lastSeen + 15000
     function remove(number) {
@@ -82,7 +92,7 @@ export function joinPark(engine, park, rider, status) {
       if (!frame || players.size < 2 || now < nextPose) return
       const pose = engine.localPose()
       if (!pose) return
-      socket.send(JSON.stringify({type:'pose', seq: ++sequence, pose}))
+      socket.send(JSON.stringify({type:'pose', seq: ++sequence, pose: extended ? pose : legacyPose(pose)}))
       nextPose = now + 100
     }
     interval = setInterval(tick, 1000)
@@ -90,11 +100,19 @@ export function joinPark(engine, park, rider, status) {
     socket.onmessage = ({data}) => {
       if (typeof data !== 'string' || data.length > 4096) return
       lastSeen = performance.now()
-      if (data === 'pong') return
+      // A roster can arrive just before a rejected first pose. Wait for a
+      // completed heartbeat before resetting the retry delay.
+      if (data === 'pong') {
+        failures = 0
+        return
+      }
       let msg
       try { msg = JSON.parse(data) } catch { return }
       if (msg?.type === 'full') return lost(4008)
-      if (msg?.type === 'welcome') id = msg.id
+      if (msg?.type === 'welcome') {
+        id = msg.id
+        extended = msg.poseVersion === 2
+      }
       if (!id) return
       if (msg?.type === 'roster' && Array.isArray(msg.players)) {
         const roster = new Map(msg.players.map(p => [p.id, p.rider]))
@@ -104,7 +122,6 @@ export function joinPark(engine, park, rider, status) {
         for (const [number, model] of roster) {
           if (!players.has(number)) players.set(number, {rider:model, seq:0})
         }
-        failures = 0
         report('online', id, players.size)
         nextPose = 0
         tick(true)

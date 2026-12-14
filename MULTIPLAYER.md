@@ -53,9 +53,11 @@ CLOUDFLARE_ACCOUNT_ID="<account ID>" npx wrangler deploy
 npx wrangler logout
 ```
 
-Verify that the health endpoint returns `{"ok":true}` and try a shared park in two browsers. The Worker name, SQLite Durable Object binding and rate limit are in [wrangler.jsonc](relay/wrangler.jsonc). No DNS changes or paid add-ons are required.
+Deploy the relay before publishing game changes that add parks, riders or movement fields. The game workflow does not deploy the Worker. Verify that the health endpoint returns `{"ok":true}`, then join the same park from two browsers. Check that both stay online and see each other move for at least 30 seconds. The Worker name, SQLite Durable Object binding and rate limit are in [wrangler.jsonc](relay/wrangler.jsonc). No DNS changes or paid add-ons are required.
 
 ## Operation
+
+- The relay advertises `poseVersion: 2` in its welcome message. Without it, the game sends the original animation fields and approximates newer tricks. The original relay accepts only parks 0–5 and riders 0–2. Repeated close code 1008 immediately after a second guest joins can indicate a game and relay version mismatch.
 
 - Each active browser opens one WebSocket at `/v1/parks/{0..10}?rider={0..4}`. The server assigns a guest slot and broadcasts membership. Clients send validated poses up to 10 times per second while peers are present. Positions are interpolated about 120 ms behind live. Travel starts a new pose sequence. The relay stores no profiles, scores, location history or chat.
 - Production accepts the two HTTPS portfolio origins. Only local development enables loopback. There is no competitive authority. Treat guest movement as untrusted visual data.

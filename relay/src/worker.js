@@ -57,7 +57,7 @@ export class Park extends DurableObject {
     const player = { id, rider, seen: now, seq: -1, credits: 20 }
     server.serializeAttachment(player)
     this.members.set(server, player)
-    server.send(JSON.stringify({ type: 'welcome', id }))
+    server.send(JSON.stringify({ type: 'welcome', id, poseVersion: 2 }))
     this.roster()
     return new Response(null, { status: 101, webSocket: client })
   }
