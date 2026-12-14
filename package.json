@@ -12,7 +12,9 @@
     "test:timed": "node tests/timed.mjs",
     "test:multiplayer": "node tests/multiplayer.mjs",
     "relay": "npm --prefix relay run dev",
-    "preview:site": "node scripts/serve.mjs"
+    "preview:site": "node scripts/serve.mjs",
+    "test:feedback": "node tests/feedback.mjs",
+    "test:hours": "node tests/after-career.mjs && node tests/after-riders.mjs && node tests/after-mechanics.mjs && node tests/after-film.mjs && node tests/after-hours.mjs"
   },
   "type": "module",
   "dependencies": {

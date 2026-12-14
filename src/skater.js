@@ -1,3 +1,4 @@
+import { baseRig, silverTrail } from './riderAfterHours.js'
 import { footPlant, pushWeight } from './stride.js'
 import { sculptFace } from './riderFace.js'
 import { riderMaterial, finish } from './riderSurface.js'
@@ -335,7 +336,29 @@ function screenPrint(color, accent, index, deck = false) {
     for (let i = -180; i < 180; i += 35) draw(black, 'M-150 ' + i + ' l320 -80 0 14 -320 80Z')
   }
   // Each character has their own weathered silkscreen.
-  if (index === 1 && !deck) {
+  if (index === 3 || index === 4) {
+    ctx.rotate(-PI/2)
+    if (index === 3) {
+      for (const side of [-1,1]) {
+        for(let i=-2;i<=2;i++)
+          draw(pop,'M'+(side*139+i*17)+' -102 l-26 53 h9 l26 -53Z')
+      }
+      draw(black, 'M-170 -45 H170 V45 H-170Z')
+      ctx.fillStyle = paper
+      ctx.textAlign = 'center'
+      ctx.font = 'italic 900 68px Arial,sans-serif'
+      ctx.fillText('CLOCK OUT',0,22,306)
+    } else {
+      ctx.font = 'italic 900 97px Arial,sans-serif'
+      ctx.textAlign = 'center'
+      for(let i=5;i>=0;i--) {
+        ctx.fillStyle = i === 0 ? paper : pop
+        ctx.globalAlpha = 1 - i*.17
+        ctx.fillText('ECHO', 14*i-40,26,300)
+      }
+      ctx.globalAlpha = 1
+    }
+  } else if (index === 1 && !deck) {
     ctx.rotate(-0.13)
     ctx.strokeStyle = paper
     ctx.lineWidth = 5
@@ -1276,6 +1299,8 @@ const flips = {
   'Varial Flip': [0, 0.5, -1],
   'Laser Flip': [0, -1, 1],
   Impossible: [-1, 0, 0],
+  'Clock Out': [0, 1, -1],
+  Afterimage: [0, -1, 2],
 }
 function smoothStep(n) {
   n = clamp(n)
@@ -1285,8 +1310,13 @@ function lerp(a, b, n) {
   return a + (b - a) * n
 }
 
-export function createSkater(index = 0, model = null) {
-  const c = kit[index]
+export function createSkater(persona = 0, model = null) {
+  const index = baseRig(persona)
+  const c = persona === 3
+    ? { ...kit[index], shirt:0x10505d, pants:0x133645, accent:0xff721b, deck:0xd7c134 }
+    : persona === 4
+      ? { ...kit[index], shirt:0x6da6de, pants:0x7a92a2, accent:0x64f8ff, deck:0x224796 }
+      : kit[index]
   const root = new T.Group()
   const supportFrame = joint(root)
   const rider = joint(supportFrame),
@@ -1295,7 +1325,7 @@ export function createSkater(index = 0, model = null) {
   head.scale.set(0.83, 0.86, 0.86)
   const axis = joint(supportFrame),
     deck = joint(axis, 0, -0.083, 0)
-  buildDeck(deck, c, index)
+  buildDeck(deck, c, persona)
   const ponytail = model ? model.braid : buildHead(head, c, index)
   const top = !model && buildTorso(body, c, index)
   const sides = []
@@ -1313,6 +1343,7 @@ export function createSkater(index = 0, model = null) {
   assemble(root)
   for (const { arm } of sides) arm.curl = model ? [0] : gripTarget(arm.hand)
   if (model) supportFrame.add(model.scene)
+  const echo = persona === 4 && model?.closeUp ? silverTrail(root,axis,model) : null
   // Stance, preferred knee flexion, and shoulder lead vary by rider.
   const stance = [0.266, 0.247, 0.282][index]
   const rest = [0.927, 0.944, 0.902][index]
@@ -1388,6 +1419,16 @@ export function createSkater(index = 0, model = null) {
     const kick = flip ? smoothStep((progress - 0.05) * 3.65) * smoothStep((0.96 - progress) * 3) * release : 0
     const flick = flip ? pulse(progress, 0.055, 0.32, 0.83) * release : 0
     const handSide = grab?.[0] || 0
+    const dark = smoothStep(p.darkslide ?? (trick === 'Darkslide' ? 1 : 0))
+    const invert = sin(PI * dark)
+    const vault = trick === 'Clock Out' ? pulse(progress, 0, .165, .425) : 0
+    // Keep the right hand on the bevel through the leading-foot plant.
+    // Release it just ahead of the board's first independent rotation.
+    const vaultGrip = trick === 'Clock Out'
+      ? smoothStep(progress / .103) * smoothStep((.292 - progress) / .059)
+      : 0
+    const spinOut = trick === 'Afterimage' ? smoothStep(progress) : 0
+    supportFrame.rotation.y = spinOut * TAU
     const dip = grab && Math.abs(grab[1]) > 0.1 ? hold : 0
     // Keep the midair balance reflex independent of the impact clock. The
     // leading shoulder reaches first, then the hips take the load on contact.
@@ -1452,6 +1493,11 @@ export function createSkater(index = 0, model = null) {
     const tuck = strength * smoothStep((seconds - 0.074) / 0.21) * smoothStep((1 - a) / 0.39) * clearance
     const peak = clamp(tuck + 0.55 * hold)
     const impact = p.impactAge ?? (landing > 0 ? (1 - landing) / 4.2 : 1)
+    const saving = p.landingQuality === 'Saved it' && mode === 'ride'
+    const shaky = p.landingQuality === 'Sketchy' && mode === 'ride'
+    const rescue = saving ? smoothStep(impact/.155) * smoothStep((.56-impact)/.304) : 0
+    const wobble = shaky ? pulse(impact,0,.12,.55) : 0
+    const scrambleYaw = (wobble + .44*rescue) * sin(impact*33)
     const absorb = (p.impact ?? 1) * pulse(impact, -0.025, 0.093, 0.39)
     const recoil = (p.impact ?? 1) * pulse(impact, 0.26, 0.39, 0.56)
     // Transfer pressure between the trucks without moving either shoe.
@@ -1471,20 +1517,20 @@ export function createSkater(index = 0, model = null) {
       crouch +
         0.22 * Math.abs(lean) +
         0.25 * support + 0.27 * load + pump +
-        0.22 * grind +
+        0.22 * grind + (mode === 'wallride' ? .64 : 0) +
         0.13 * Math.abs(manual) +
         0.1 * Math.abs(slope),
     )
     compression = damp(compression, bend, air ? 23 : 16)
     windup = damp(windup, air ? 0 : crouch, air ? 10 : 16)
     const coil = clamp(
-      compression + 0.91 * absorb - 0.115 * recoil + 0.255 * pop * pulse(seconds, 0, 0.052, 0.142),
+      compression + .85 * rescue + .2 * wobble + 0.91 * absorb - 0.115 * recoil + 0.255 * pop * pulse(seconds, 0, 0.052, 0.142),
     )
     reach = damp(
       reach,
       clamp(
         0.52 * Math.abs(lean) +
-          0.42 * pump +
+          0.42 * pump + wobble + rescue + (mode === 'wallride' ? .9 : 0) +
           peak * 0.74 +
           snap * 0.9 +
           Math.abs(manual) * 0.96 +
@@ -1497,7 +1543,7 @@ export function createSkater(index = 0, model = null) {
     const hunch =
       0.245 +
       index * 0.024 +
-      coil * 0.525 +
+      coil * 0.525 + .27 * rescue + .44 * vaultGrip +
       tuck * 0.21 +
       hold * 0.248 +
       support * 0.146 + 0.105 * drive + 0.18 * grade +
@@ -1513,7 +1559,7 @@ export function createSkater(index = 0, model = null) {
       0.145 * drive + 0.23 * grade -
       0.24 * rollFollow -
       0.16 * hold +
-      0.46 * slide +
+      0.46 * slide + .46 * dark + .22 * wobble * sin(impact*17) +
       0.115 * flick -
       0.37 * twistFollow -
       0.18 * windup
@@ -1543,8 +1589,8 @@ export function createSkater(index = 0, model = null) {
       grab?.[3] || 0,
       hold,
     )
-    const roll = lerp(-lean * 0.118 - edge * 0.39, grab?.[4] || 0, hold)
-    const yaw = (slide * PI) / 2
+    const roll = lerp(.102 * scrambleYaw - lean * 0.118 - edge * 0.39, grab?.[4] || 0, hold)
+    const yaw = ((slide + dark) * PI) / 2 + .087 * scrambleYaw
     const plane = new T.Quaternion().setFromEuler(new T.Euler(pitch, yaw, roll, 'YXZ'))
     axis.position.set(
       skid - (trick === 'Method' ? 0.186 : 0) * hold,
@@ -1563,7 +1609,7 @@ export function createSkater(index = 0, model = null) {
     // underside 6 mm above it. Move feet, board and rider as a unit.
     const offset = supportFrame.position
     if (isGrind) {
-      const height = -0.066 + 0.072 * Math.abs(slide) - 0.017 * Math.abs(edge)
+      const height = lerp(-0.066 + 0.072 * Math.abs(slide) - 0.017 * Math.abs(edge), -.022, dark)
       offset.set(0.113 * edge, height, 0.283 * manual).applyQuaternion(plane)
       offset.add(axis.position).negate()
       offset.y += 0.014
@@ -1576,8 +1622,9 @@ export function createSkater(index = 0, model = null) {
       offset.z = damp(offset.z, 0, 8)
     }
     axis.quaternion.copy(plane)
+    if (dark) axis.rotateZ(PI * dark)
     if (flip) {
-      const f = clamp((progress - 0.094) / 0.83)
+      const f = trick === 'Clock Out' ? clamp((progress - .285)/.635) : clamp((progress - 0.094) / 0.83)
       const spin = TAU * lerp(f, smoothStep(f), 0.49)
       axis.rotateY(flip[1] * spin)
       axis.rotateX(flip[0] * spin + (trick === 'Hardflip' ? 0.71 * kick : 0))
@@ -1590,7 +1637,7 @@ export function createSkater(index = 0, model = null) {
 
     // Let the pelvis carry the load over the support foot while the shoulders
     // open independently. Body yaw is measured from +Z, board nose is -Z.
-    const pelvis = 1.88 + 0.72 * support - 0.15 * rollFollow + 0.93 * slide -
+    const pelvis = 1.88 + 0.72 * support - 0.15 * rollFollow + 0.93 * (slide + dark) -
       0.08 * hold - 0.08 * twistFollow - 0.088 * shift
     const hipTilt = 0.166 * (drive + 0.8 * balance) - 0.096 * shift + 0.039 * lean
     // Load before the pushing leg reaches full extension, especially at
@@ -1626,6 +1673,10 @@ export function createSkater(index = 0, model = null) {
         (handSide > 0 ? 0.169 : -0.052) * dip -
         0.035 * snap,
     )
+    targetHip.x += .105 * vaultGrip
+    targetHip.y -= .215 * vaultGrip
+    targetHip.x -= .057*rescue - .045*scrambleYaw
+    targetHip.y -= .146*rescue + .038*dark
     targetHip.x -= 0.055 * scramble + 0.075 * rise
     targetHip.y -= scramble * (0.068 + 0.095 * near) + 0.062 * lurch
     targetHip.z += 0.058 * scramble * sin(phase) - 0.09 * lurch
@@ -1636,7 +1687,7 @@ export function createSkater(index = 0, model = null) {
         lerp(hunch + (0.38 * near - 0.19) * scramble, -0.5 - 0.14 * force, down) +
           0.22 * lurch + 0.55 * rise + 0.135 * rebound,
         lerp(twist + 0.24 * scramble * sin(phase + 0.58), 1.91 + 0.18 * side, down),
-        -0.063 + brace - 0.064 * support + 0.021 * wave - 0.435 * dip * handSide +
+        -0.063 + brace + .56 * vaultGrip - .82*rescue + .155*scrambleYaw - 0.064 * support + 0.021 * wave - 0.435 * dip * handSide +
           0.21 * scramble * sin(phase - 0.5) + side * (0.23 * lurch - 0.26 * down + 0.16 * rise),
         'YXZ',
       ),
@@ -1651,6 +1702,10 @@ export function createSkater(index = 0, model = null) {
       const base = V(-0.032, 0.023, -s * (front ? stance : stance + 0.017))
       if (front) base.z += 0.054 * windup - 0.057 * snap
       else base.z += 0.041 * windup
+      // During inversion lift both shoes outside the swept wheel volume.
+      // Land on the upturned wood just inside each truck, clear of its axle.
+      base.z = lerp(base.z, -s * .174, dark)
+      base.y += .162 * invert - .027 * dark
       base.applyQuaternion(plane).add(axis.position)
       foot.quaternion.copy(plane)
       const toe = front ? 2.119 + 0.69 * support : 1.42 + 1.6 * support
@@ -1676,6 +1731,25 @@ export function createSkater(index = 0, model = null) {
       if (trick === 'Impossible') base.y += 0.219 * kick
       base.x += front ? 0.063 * kick - (flip?.[2] || 0) * 0.139 * flick : -0.052 * kick
       base.z -= s * (0.069 * kick + 0.032 * flick)
+      if (vault) {
+        // The lead leg kicks down beside the board. The back shoe lifts
+        // the tail into the reaching hand before the spinning release.
+        const launchFoot = front ? V(.375,-.222,-.243) : V(-.032,.026,.272).applyQuaternion(plane).add(axis.position)
+        base.lerp(launchFoot, vault)
+        if (front) {
+          // On a flat-ground vault compensate for the visible takeoff arc,
+          // and let the planted sole travel backwards at skating speed.
+          const plant = smoothStep((seconds-.052)/.025)*smoothStep((.145-seconds)/.036)
+          if (p.popped && p.clearance < .4 && Math.abs(progress*.72-seconds)<.025) {
+            base.x = lerp(base.x,.36,plant)
+            base.z = lerp(base.z, -.24 + T.MathUtils.clamp((seconds-.092)*(p.speed ?? 6.5),-.185,.18), plant)
+            anklePitch += .41*flick*plant
+            base.y = lerp(base.y, .003 - p.clearance + .096*base.z, plant)
+            foot.quaternion.slerp(new T.Quaternion().setFromAxisAngle(V(1),-.096),plant)
+          }
+          anklePitch += .27*vault*(1-plant)
+        }
+      }
       base.x -= skid
       base.z -= (0.41 + 0.13 * side) * skid
       // A recoverable drop keeps both shoes on the deck. After a real
@@ -1732,6 +1806,7 @@ export function createSkater(index = 0, model = null) {
       pole.z += (front ? 0.31 : -0.62) * glide - 0.24 * shift
       // Tuck the trailing knee inside the reaching arm on an Indy.
       if (!front && trick === 'Indy') pole.z -= 0.55 * hold
+      if (front && vaultGrip) pole.lerp(V(1.1, .15, -.85).applyQuaternion(plane), vaultGrip)
       pole.lerp(V(front ? 0.32 : 0.26, 0.16, -1).applyQuaternion(plane), support * (front ? 0.87 : 1))
       pole.lerp(V(0.21, 1, -s * 0.26), down)
       solve(leg, hip.add(body.position), ankle, pole, legPlane, 0.426, 0.412)
@@ -1804,6 +1879,18 @@ export function createSkater(index = 0, model = null) {
           wrist.y += 0.078 * arc
         }
       }
+
+      if (wobble > 0) {
+        const a = impact * 14.6 + (front ? 0 : PI)
+        const balanceArc = V(s*.41,.39*sin(a),.26+.29*cos(a)).applyQuaternion(body.quaternion)
+        wrist.lerp(balanceArc.add(shoulder), wobble)
+      }
+      if (rescue > 0) {
+        const reachPoint = front
+          ? V(shoulder.x+.036, .064, shoulder.z-.135)
+          : V(-.67,1.04,.32)
+        wrist.lerp(reachPoint,rescue)
+      }
       if (scramble > 0.001) {
         // Sweep the arms on offset arcs in shoulder space. A higher hand
         // moves back while the lower arm reaches forward to break the fall.
@@ -1824,8 +1911,13 @@ export function createSkater(index = 0, model = null) {
         wrist.lerp(V(-0.49 - 0.12 * force + 0.19 * rise, palmHeight, -s * (first ? 0.46 : 0.385)), catchWeight)
       }
       if (dt) {
-        const lag = Math.exp(-dt * (25 - 11 * glide - 6 * scramble + 70 * grasp))
+        const lag = Math.exp(-dt * (25 - 11 * glide - 6 * scramble + 70 * grasp + 33 * vault))
         wrist.lerp(arm.hand.position, lag)
+      }
+      const catchDeck = front ? 0 : vaultGrip
+      if (catchDeck) {
+        const edge = V(.176, .154, .045).applyQuaternion(plane).add(axis.position)
+        wrist.lerp(edge, catchDeck)
       }
       const delta = wrist.clone().sub(shoulder)
       wrist.copy(shoulder).add(delta.clampLength(0.21, 0.643 - (front ? 0.068 : 0.047) * glide))
@@ -1834,6 +1926,7 @@ export function createSkater(index = 0, model = null) {
       if (grasp)
         elbow.lerp(V(0.72, 0.04, 0.07).applyQuaternion(plane), grasp * (trick === 'Indy' ? 0.68 : 0.28))
       if (grasp && trick === 'Indy') elbow.z += 0.62 * grasp
+      if (catchDeck) elbow.lerp(V(1, .04, .32).applyQuaternion(plane), catchDeck)
       solve(arm, shoulder, wrist, elbow, shoulderLine, 0.337, 0.315, scramble > 0.001 ? dt * 15 : 0)
       arm.hand.position.copy(wrist)
       const previous = arm.hand.quaternion.clone()
@@ -1847,16 +1940,25 @@ export function createSkater(index = 0, model = null) {
         const grip = plane.clone().multiply(new T.Quaternion().setFromAxisAngle(worldUp, inward))
         arm.hand.quaternion.slerp(grip, smoothStep(grasp))
       }
-      if (catchWeight) {
+      if (catchDeck) {
+        const grip = plane.clone().multiply(new T.Quaternion().setFromAxisAngle(worldUp, -PI / 2))
+        // Lead the elbow with the palm, so a different pre-jump wrist
+        // rotation cannot delay the catch until after the shoe has lifted.
+        arm.hand.quaternion.slerp(grip, smoothStep(catchDeck * 2))
+        arm.curl[0] = lerp(arm.curl[0], .86, catchDeck)
+      }
+      if (catchWeight || (front && rescue)) {
         // Flatten the palm to catch the slide, with fingers splayed outwards.
         const y = V(0.72, 0, s * 0.69).normalize()
         const z = V(0, -1, 0)
         const palm = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(y.clone().cross(z), y, z))
-        arm.hand.quaternion.slerp(palm, catchWeight)
+        arm.hand.quaternion.slerp(palm, catchWeight || rescue)
       }
-      if (dt) arm.hand.quaternion.copy(previous.rotateTowards(arm.hand.quaternion, dt * 21))
+      if (dt) arm.hand.quaternion.copy(previous.rotateTowards(arm.hand.quaternion, dt * (catchDeck ? 43 : 21)))
     }
     model?.drive({ body, head, sides, pelvis, hipTilt, breath })
+    model?.gear?.(clock, drive, turn, peak)
+    echo?.(dt, progress, trick === 'Afterimage')
   }
   function dispose() {
     root.removeFromParent()

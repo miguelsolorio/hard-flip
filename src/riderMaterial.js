@@ -1,3 +1,4 @@
+import { workwear, spectralLight } from './riderAfterHours.js'
 import { eyeColor, eyeLight } from './riderEyes.js'
 import { skinTile, regions, surface, lighting, wearMap, tailoring } from './riderDetail.js'
 import * as T from 'three'
@@ -23,7 +24,14 @@ function silkscreen(index) {
     g.fillStyle = color
     g.fillText(label, 0, y, width)
   }
-  if (index === 0) {
+  if (index === 3) {
+    shape(ink, 'M-169 -93 H169 V70 L0 155 -169 70Z')
+    text(orange, 'NIGHT', 87, -12, 274)
+    text(bone, 'SHIFT', 87, 61, 274)
+    shape(orange, 'M-32 79 H12 L0 99 H32 L-13 139 0 111 -28 111Z')
+  } else if (index === 4) {
+    for (let j=0;j<3;j++) text(j===0?bone:'#74e8ff', 'ECHO', 147, 154-j*118, 447)
+  } else if (index === 0) {
     // Match the small skull and bolt on Kai's chest.
     g.rotate(-0.09)
     text(orange, 'HARD FLIP', 84, -139, 412)
@@ -126,7 +134,7 @@ function microtexture() {
   return tile
 }
 
-export function tuneMaterial(material, mesh, index) {
+export function tuneMaterial(material, mesh, index, persona = index) {
   if (typeof document === 'undefined' || !material.map || !mesh.geometry.attributes.uv) return
   for (const t of [material.map, material.normalMap, material.roughnessMap]) if (t) t.anisotropy = 4
   material.normalScale.setScalar(0.94)
@@ -134,7 +142,8 @@ export function tuneMaterial(material, mesh, index) {
   wearMap(mesh.geometry)
   material.dermis = skinTile()
   // Keep custom textures on the material so the normal rider disposal frees them.
-  material.print = silkscreen(index)
+  material.print = silkscreen(persona)
+  if (persona === 4) material.transparent = true
   material.grain = microtexture()
   // Center Y, width, height and back-plane limit in the unposed scan.
   const panel = new T.Vector4(
@@ -150,6 +159,7 @@ export function tuneMaterial(material, mesh, index) {
     shader.uniforms.grain = { value: material.grain }
     shader.uniforms.panel = { value: panel }
     shader.uniforms.riderIndex = { value: index }
+    shader.uniforms.persona = { value: persona }
     shader.vertexShader =
       'attribute float wear; varying float ridge; varying vec3 rest, strandAxis;\n' +
       shader.vertexShader
@@ -170,7 +180,7 @@ export function tuneMaterial(material, mesh, index) {
       varying float ridge; varying vec3 rest, strandAxis;
       uniform sampler2D silk,grain,dermis;
       uniform vec4 panel;
-      uniform int riderIndex;
+      uniform int riderIndex, persona;
     ` +
       shader.fragmentShader
         .replace(
@@ -186,10 +196,11 @@ export function tuneMaterial(material, mesh, index) {
         ${eyeColor}
         ${surface}
         ${tailoring}
+        ${workwear}
         vec2 uv=vec2(-rest.x,rest.y-panel.x)/panel.yz+.5;
         vec4 mark=texture2D(silk,uv);
         float rear=1.-smoothstep(panel.w-.048,panel.w,rest.z);
-        if(riderIndex==1)rear*=smoothstep(.08,.23,base.r);
+        if(persona==1)rear*=smoothstep(.08,.23,base.r);
         float border=max(abs(uv.x-.5),abs(uv.y-.5));
         float printMask=mark.a*rear*(1.-smoothstep(.49,.5,border));
         // Preserve the cloth's tonal variation underneath the ink.
@@ -239,6 +250,7 @@ export function tuneMaterial(material, mesh, index) {
         outgoingLight+=edge*skin*vec3(.025,.013,.009);
         if(riderIndex==2)outgoingLight+=.042*printMask*diffuseColor.rgb;
         ${eyeLight}
+        ${spectralLight}
         #include <opaque_fragment>
       `,
         )

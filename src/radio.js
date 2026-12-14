@@ -1,16 +1,12 @@
-import punk1 from './radio/punk1.mp3'
-import punk2 from './radio/punk2.mp3'
-import punk3 from './radio/punk3.mp3'
-import hip1 from './radio/hip1.mp3'
-import hip2 from './radio/hip2.mp3'
-import hip3 from './radio/hip3.mp3'
-
 import tracks from './radio/tracks.json'
 
-const stations = [
-  [{ ...tracks.punk1, file: punk1 }, { ...tracks.punk2, file: punk2 }, { ...tracks.punk3, file: punk3 }],
-  [{ ...tracks.hip1, file: hip1 }, { ...tracks.hip2, file: hip2 }, { ...tracks.hip3, file: hip3 }],
-]
+// Keep the running order in the manifest. Only the selected URL goes to the player.
+const files = import.meta.glob(['./radio/punk*.mp3', './radio/hip*.mp3'], { eager: true, import: 'default' })
+const stations = ['punk', 'hip'].map((prefix) =>
+  Object.keys(tracks)
+    .filter((id) => id.startsWith(prefix))
+    .map((id) => ({ ...tracks[id], file: files[`./radio/${id}.mp3`] })),
+)
 
 let player, station = 0, enabled = true, active = false
 const positions = [0, 0]

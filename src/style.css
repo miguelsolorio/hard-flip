@@ -1809,3 +1809,235 @@ body:not(.usingPad) .padOnly {
   min-width: 19px;
   margin-left: 2px;
 }
+
+/* After Hours • the newsstand and the contact sheet */
+.pressChip:before { background-color: #e55720; }
+.locked .photo { filter: grayscale(1) brightness(.43); }
+.locked span { color: #ff9760; }
+.locked:hover span, .locked:focus span { color: inherit; }
+.panel:has(.rack) { padding: clamp(19px,3.5vh,38px) clamp(21px,3.8vw,46px); }
+.panel:has(.rack) h2 { margin-bottom:.33em; }
+.rack {
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:clamp(10px,2vh,24px) 18px;
+  margin:18px 0 20px;
+}
+.rack button { min-width:0; display:grid; justify-items:center; align-content:start; gap:8px; }
+.rack button:nth-child(odd) .issueImage { transform: rotate(-2deg); }
+.rack button:nth-child(even) .issueImage { transform: rotate(2deg); }
+.issueImage {
+  position:relative;
+  display:block;
+  width:min(100%,18.5vh);
+  aspect-ratio:3/4;
+  outline:2px solid #fffaed;
+  background:#131213;
+  box-shadow: 6px 6px #000;
+}
+.issueImage img { width:100%; height:100%; object-fit:cover; position:absolute; inset:0; }
+.issueImage:has(b) img { opacity:.73; filter:saturate(.76); }
+.issueImage b, .issueImage em {
+  position:absolute;
+  inset:2% 2% auto;
+  font:400 min(4.55vh,5vw) / 1.2 var(--head);
+  transform:skew(-6deg);
+  color:var(--paper);
+  text-shadow:2px 2px #141113;
+}
+.issueImage em {
+  inset:auto 0 8%;
+  background:#101013;
+  color:#fdfe8a;
+  transform:rotate(-5deg);
+  font:400 min(2.15vh,2.5vw) / 1.4 var(--scribble);
+}
+.rack button:nth-child(3n+2) em { color:#ff9760; }
+.rack button:nth-child(3n) em { color:var(--blue); }
+.rack button:hover .issueImage, .rack button:focus-visible .issueImage, .usingPad .rack button:focus .issueImage {
+  outline:4px solid var(--orange);
+  transform:scale(1.04);
+}
+.rack strong { font-size:clamp(14px,2.1vh,20px); }
+.briefing { display:grid; grid-template-columns: minmax(0,1fr) 1.2fr; gap:30px; }
+.briefing img { width:min(100%,39vh); justify-self:center; aspect-ratio:3/4; object-fit:cover; align-self:center; transform:rotate(-2deg); border:3px solid white; }
+.briefing h3 { color:var(--orange); font-size:21px; margin:.5em 0; }
+.briefing p { margin:.45em 0 1em; }
+#filmer {
+  position:absolute;
+  inset:auto 0 env(safe-area-inset-bottom);
+  color:white;
+  background:#101012ed;
+  padding:10px 3vw;
+  text-align:center;
+}
+#filmer div { display:flex; justify-content:center; align-items:center; gap:8px; flex-wrap:wrap; }
+#filmer strong { color:var(--orange); }
+#filmer input { flex:1; min-width:80px; height:34px; accent-color:var(--orange); }
+#filmer button, #markerRetry {
+  background:#373738;
+  transform:skew(-6deg);
+  padding:8px 14px;
+  margin:3px 0;
+}
+#filmer button:first-child, #filmer button:focus, #filmer button:hover, #markerRetry {
+  color:#111;
+  background:var(--orange);
+}
+#filmer small { color:var(--blue); }
+#quality, #markerRetry {
+  position:absolute;
+  right:3%;
+  top:calc(3.4% + 95px);
+  font:400 clamp(16px,1.8vw,25px) var(--scribble);
+}
+#quality { color:#fff99a; text-shadow:1px 2px 3px black; transform:rotate(-5deg); }
+#markerRetry { pointer-events:auto; font:700 16px var(--font); top:calc(3.4% + 133px); }
+@media (min-width:701px) {
+  .panel:has([data-action=resume]) .options { display:grid; grid-template-columns:1fr 1fr; }
+  dialog.narrow:has([data-action=resume]) { width:min(90vw,730px); }
+  .panel:has([data-action=resume]) .option { font-size:19px; min-height:48px; gap:6px; }
+  .card img.photo { object-fit:cover; }
+}
+@media (max-width:700px) {
+  .rack { grid-template-columns:repeat(2,1fr); }
+  .issueImage { width:min(100%,14vh); }
+  .issueImage b { font-size:min(3.6vh,7vw); }
+  .issueImage em { font-size:min(1.8vh,3.4vw); }
+  .briefing { grid-template-columns:1fr; gap:10px; }
+  .briefing img { width:auto; height:30vh; justify-self:center; }
+  #filmer div { gap:5px; }
+  #filmer button { font-size:15px; padding:7px 9px; }
+}
+@media (max-height:530px) {
+  #quality { top:19%; right:24%; }
+  #markerRetry { right:18%; top:3%; font-size:14px; }
+  #filmer { font-size:15px; padding-block:4px; }
+  #filmer button { padding:5px 7px; }
+}
+#banner.long {
+  white-space:normal;
+  text-align:center;
+  width:55%;
+  font-size:clamp(16px,2.3vw,32px);
+}
+@media (min-width:1000px) {
+  dialog:has(.cards) { width:min(94vw,1220px); }
+  .panel:has(.cards) { padding-inline:32px; }
+  .cards { grid-template-columns:repeat(5,minmax(0,1fr)); }
+  .cards .card strong { font-size:clamp(19px,2vw,26px); }
+  .cards .card small,.cards .card span { font-size:clamp(14px,1.45vw,17px); }
+  .cards .card .photo { max-height:20vw; }
+  .cards.locations { grid-template-columns:repeat(6,minmax(0,1fr)); }
+  .cards.locations .card:last-child { grid-column:span 2; }
+  .cards.locations .card strong { font-size:clamp(18px,1.7vw,22px); }
+  .cards.locations .card small,.cards.locations .card span { font-size:clamp(14px,1.26vw,16px); }
+  .cards.locations .card .photo { height:min(13vw,23dvh); }
+}
+@media (max-width:700px) {
+  #banner.long { left:60%; width:58%; top:21%; }
+}
+.volumes { display:grid; grid-template-columns: 1fr 1.2fr; gap:7px; }
+.volumes .option { gap:10px; font-size:19px; }
+@media(max-width:700px) {
+  .volumes {grid-template-columns:1fr;}
+  .volumes .option { padding:8px 11px; font-size:17px; }
+}
+.briefing .developed { aspect-ratio:1; }
+@media(prefers-reduced-motion:no-preference) {
+  .developed { animation: develop 1.3s ease-out; }
+}
+@keyframes develop {from { filter:invert(1) contrast(.3) brightness(3); } to { filter:none; }}
+
+/* Locked features still open the issue brief. Keep the requirement legible
+   even in a two-column phone gallery. */
+.featureCard.gated .featureCrop { filter:grayscale(.8) brightness(.55); }
+.featureLock {
+  position:absolute;
+  bottom:6%;
+  left:6%;
+  background:#111;
+  color:#ffab6e;
+  padding:2px 6px;
+  font-size:clamp(12px,1.1vw,16px);
+}
+.featureCard.gated strong { bottom:calc(6% + 1.6rem); }
+
+/* Keep issue switching and the Darkroom in the same view as the covers. */
+@media (max-width:700px) {
+  .panel:has(.rack) { padding:18px 20px; }
+  .panel:has(.rack) .eyebrow { font-size:15px; margin:2px 28px 6px 0; }
+  .rack { margin:14px 0; gap:13px 10px; }
+  .rack button { gap:6px; }
+  .issueImage { width:clamp(64px,calc(23dvh - 81px),110px); max-width:95%; }
+  .issueImage b { font-size:clamp(15px,calc(5.55dvh - 19.5px),26px); }
+  .volumes .option { min-height:44px; padding:6px 10px; }
+}
+@media (max-height:610px) and (min-width:540px) {
+  dialog:has(.rack) { width:min(94vw,1050px); }
+  .panel:has(.rack) { padding:14px 20px; }
+  .panel:has(.rack) .eyebrow { font-size:14px; margin:0 0 5px; }
+  .panel:has(.rack) h2 { font-size:30px; }
+  .rack { grid-template-columns:repeat(6,minmax(0,1fr)); gap:10px; margin:16px 0; }
+  .rack.annual { grid-template-columns:repeat(5,minmax(0,1fr)); }
+  .rack button { gap:6px; }
+  .rack strong { font-size:clamp(12px,1.75vw,16px); line-height:1.1; }
+  .issueImage { width:min(94%,24dvh); }
+  .issueImage b { font-size:min(5.6dvh,3vw); }
+  .issueImage em { font-size:min(2.8dvh,1.6vw); }
+  .volumes { grid-template-columns:1fr 1.3fr; }
+  .volumes .option { padding:6px 11px; min-height:44px; font-size:17px; }
+  .volumes .option small { font-size:15px; }
+}
+@media (pointer:coarse), (max-height:530px), (max-width:700px) {
+  #filmer button { min-width:44px; min-height:44px; }
+  #filmer input { height:44px; margin:0; }
+  #filmer div { gap:7px; }
+}
+@media (max-height:530px) and (orientation:landscape) {
+  /* Separate the scrubber from the action row to keep the deck visible. */
+  #filmer { background:none; padding:0; inset:0; pointer-events:none; }
+  #filmer div, #filmer small:not(:empty) {
+    position:absolute;
+    inset:auto 0 0;
+    padding:2px max(12px,env(safe-area-inset-right)) max(2px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+    background:#101012ed;
+    pointer-events:auto;
+  }
+  #filmer div:first-child { bottom:auto; top:0; padding-block:max(2px,env(safe-area-inset-top)) 2px; }
+  #filmer button { margin:0; }
+  #filmer small:not(:empty) { bottom:50%; left:50%; right:auto; translate:-50% 50%; }
+}
+
+/* Short phones fit two rows of covers and a pair of pause actions per row. */
+@media (max-width:539px) and (max-height:740px) {
+  .rack { grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px 8px; }
+  .panel:has(.rack) .eyebrow { font-size:13px; letter-spacing:.03em; }
+  .rack strong { font-size:13px; line-height:1.1; }
+  .issueImage { width:min(94%,14dvh); }
+  .issueImage b { font-size:min(3.25dvh,5.3vw); }
+  .issueImage em { font-size:min(1.7dvh,2.8vw); }
+  .volumes .option small { font-size:14px; }
+}
+@media (max-width:700px), (max-height:600px) {
+  dialog.narrow:has([data-action=resume]) { width:min(94vw,850px); }
+  .panel:has([data-action=resume]) { padding:16px 20px; }
+  .panel:has([data-action=resume]) .options { gap:5px 8px; }
+  .panel:has([data-action=resume]) .option {
+    min-height:44px; padding:5px 12px; line-height:1.15; font-size:19px; gap:4px;
+  }
+  .panel:has([data-action=resume]) .option small { font-size:15px; }
+}
+@media (max-width:700px) and (max-height:855px) {
+  .panel:has([data-action=resume]) .options { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .panel:has([data-action=resume]) .option { font-size:clamp(14px,4vw,18px); padding-inline:7px; }
+  .panel:has([data-action=resume]) .option small { font-size:clamp(12px,3.6vw,15px); letter-spacing:0; }
+  .panel:has([data-action=resume]) [data-action=online] { flex-wrap:wrap; }
+}
+@media (min-width:540px) and (max-height:600px) {
+  .panel:has([data-action=resume]) { padding:9px 18px; }
+  .panel:has([data-action=resume]) .options { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .panel:has([data-action=resume]) .eyebrow { float:right; margin:7px 44px 0 0; }
+  .panel:has([data-action=resume]) h2 { font-size:26px; margin-bottom:8px; }
+  .panel:has([data-action=resume]) .option { font-size:clamp(15px,2.2vw,18px); padding-inline:10px; }
+}

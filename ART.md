@@ -93,18 +93,25 @@ The authored offsets and approach angles in `src/layouts.js` are shared by the p
 
 ### Music
 
-All six recordings come from Free Music Archive under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). The game uses radio edits with cuts, fades, loudness matching, speed changes where indicated and MP3 encoding. The radio shows the current artist and source. The standalone file and `dist/licenses.txt` include the complete credits.
+All thirteen recordings come from Free Music Archive under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). The game uses radio edits with cuts, fades, loudness matching, speed changes where indicated and MP3 encoding. The radio shows the current artist and source. The standalone file and `dist/licenses.txt` include the complete credits.
 
 | Station | Artist | Song and source | Source excerpt (s) | Speed |
 | --- | --- | --- | --- | --- |
 | Punk rock | Shibuya Terminal | [Gingham](https://freemusicarchive.org/music/shibuya-terminal/short-fiction/gingham/) | 11.49–104.3 | 1.05× |
 | Punk rock | Gagmesharkoff | [An Impressive Stack of Mattresses](https://freemusicarchive.org/music/gagmesharkoff/single/an-impressive-stack-of-mattresses/) | 0–92 | 1× |
 | Punk rock | Lemon Knife | [Storm Surge](https://freemusicarchive.org/music/lemon-knife/songs-about-water-and-death/storm-surge/) | 0–134.62 | 1× |
+| Hip-hop | Ketsa × The Conscious MC | [1984](https://freemusicarchive.org/music/Ketsa/concrete-flowers/1984-by-ketsa-x-the-conscious-mc/) | 7.17–88.15 | 1× |
+| Hip-hop | JMHBM (Beat Mekanik) | [Lemme See Yo Hands](https://freemusicarchive.org/music/beat-mekanik/single/lemme-see-yo-hands/) | 17.29–110.5 | 1× |
 | Hip-hop | Creepzz | [Gotta Move On (Radio Edit)](https://freemusicarchive.org/music/creepzz/single/gotta-move-on-radio-edit/) | 42.55–123 | 1.04× |
+| Hip-hop | 1000 Handz | [Anthem](https://freemusicarchive.org/music/1000-handz/cc-by-free-to-use-melodic-rap-instrumentals/anthem-1/) | 0–103 | 1× |
+| Hip-hop | Creepzz × Kosi Sia | [Vibe and Bubble](https://freemusicarchive.org/music/creepzz/single/creepzz-x-kosi-sia-vibe-and-bubble/) | 11.78–91.28 | 1× |
 | Hip-hop | JMHBM (Beat Mekanik) | [Territorial](https://freemusicarchive.org/music/beat-mekanik/single/territorial/) | 13–103.5 | 1× |
+| Hip-hop | Ketsa.uk × The Conscious MC | [No Time](https://freemusicarchive.org/music/Ketsa/concrete-flowers/no-time-by-ketsa-x-the-conscious-mc/) | 47.52–129.2 | 1× |
+| Hip-hop | JMHBM (Beat Mekanik) | [Enough Said](https://freemusicarchive.org/music/beat-mekanik/single/enough-said/) | 19.25–107.52 | 1.04× |
+| Hip-hop | Rap Barbie · Produced by Kimosabe Peary | [Imma Love You](https://freemusicarchive.org/music/rap-barbie/single/imma-love-you/) | 39.95–137.5 | 1.045× |
 | Hip-hop | Tiga Maine feat. Ms. Toi · Produced by Deejay Boe | [Working](https://freemusicarchive.org/music/tiga-maine/single/working-ft-ms-toi-1/) | 21.45–111.9 | 1.065× |
 
-JMHBM is Johnathon M. Horner (Beat Mekanik). The radio edit of *Working* credits Ms. Toi in the artist field. The [track manifest](src/radio/tracks.json) records the source pages, SHA-256 hashes and edit decisions. The masters are rendered in stereo at 44.1 kHz and 128 kbps with a target of −13 LUFS.
+JMHBM is Johnathon M. Horner (Beat Mekanik). The artist field includes the collaborators named in the titles of *1984*, *Vibe and Bubble*, *No Time* and *Working*. The [track manifest](src/radio/tracks.json) records the source pages, SHA-256 hashes and edit decisions. The masters are rendered in stereo at 44.1 kHz and 128 kbps with a target of −13 LUFS.
 
 ### Skate and score effects
 
@@ -124,7 +131,7 @@ The following field recordings were released on Freesound under [CC0](https://cr
 
 ### Rebuild the audio
 
-Use the six artist pages above and save each original file using its manifest key and `.mp3` extension, for example `punk1.mp3`. Put these and the nine named effects sources in a separate input folder. The music exporter verifies each master before editing. From the project root, in a Python virtual environment, run the following.
+Use the track pages above and save each original file using its manifest key and `.mp3` extension, for example `punk1.mp3`. Put these and the nine named effects sources in a separate input folder. The music exporter verifies each master before editing. From the project root, in a Python virtual environment, run the following.
 
 ```sh
 python -m pip install numpy==2.5.5 scipy==1.18.1 soundfile==0.14.0 imageio-ffmpeg==0.8.2
@@ -141,3 +148,42 @@ The earlier synthesizer experiments in `scripts/radio/punk.py` and `scripts/radi
 The campus buildings, buses, courts, loading racks, forklifts, crane, elevated train, shopfronts and taxis are original geometry built in `src/school.js`, `src/warehouse.js` and `src/city.js`. The course builders in `src/localLines.js` share dimensions between the visible objects, wheel surfaces, grind rails and collision volumes. The level plans and objectives live in `src/districts.js`. No new third-party assets or external services were used. Local lettering, windows, masonry, road paint and warehouse signs are drawn procedurally, using the existing textures and fonts credited above.
 
 Run `node scripts/render-map.mjs 3 4 5` to regenerate just these maps, then `npm run build` and `npm test`. The aerial pass hides the warehouse ceiling and elevated train to reveal the ground routes. Each cover is a 720 × 500 in-engine render at 56° vertical field of view and WebP quality 0.89. Each of the nine additional feature cards uses its first matching frame from the same 5 × 5 spot sheet as fast travel.
+
+## After Hours
+
+The expansion uses original code, models and scene assets from this project with the existing rights and credits above. No new third-party recordings, generated references, meshes or network services were added for this expansion.
+
+- Luz uses Nova’s armature and source mesh. Echo uses Axel’s. The runtime changes in `src/riderAfterHours.js`, `src/riderModel.js`, `src/riderMaterial.js` and `src/skater.js` add the tailored silhouette, custom workwear, keys, cap, eyewear, silver shader, exposure poses, board graphics and new motions. Source GLBs and editable Blender files were preserved. Generate the two in-game portrait WebPs with `node scripts/riders/review-after-hours.mjs portraits`. The same script without arguments creates rider studies in `review/after-hours/riders/`.
+- `src/afterParks.js`, `src/pier.js`, `src/train.js`, `src/studio.js`, `src/foldout.js` and `src/walls.js` build the new geometry, signs, murals, cutouts and moving scenery procedurally. The 12 destination images use the in-engine map pipeline above. Reproduce with `node scripts/render-map.mjs 6 7 8 9` and rebuild. The map export uses numbered issue art. The game draws earned photos onto the pages at runtime.
+- `src/filmer.js`, `src/issues.js` and `src/press.js` compose the contact sheets and 600 × 800 issue covers from the local game camera and bundled fonts. WebP quality is 0.89 with the browser’s PNG fallback. Filmer images and progression do not go to the relay. Ground contacts mix synthesized Web Audio tones and noise with existing CC0 cues. Studio motion uses low-frequency audio peaks with a free-running clock when muted.
+
+## Street furniture, planting and vehicles
+
+The landscaping, street furniture and vehicle models in this pass are original Hard Flip work. No external meshes, photographs, paid generations or new third-party assets were used. The editable sources are the procedural builders themselves. There is no separate model export.
+
+- `src/sites.js` fits each group around run-ins, landings, transitions, quarters, rails, doors and street crossings. `src/parkLife.js` builds timber seating, bins, bike stands, parasols, planter edges and destination-specific cargo, road cases and paper stock. These use metre-scale solids and landable surfaces.
+- `src/planting.js` paints a local 1024-square cutout atlas, seeded by 17041 plus the location ID. It combines turf, overlapping grass blades, flowers, bent leaves and three branching habits. The atlas uses the park lights, fog, shadow pass and chase-camera cutaway.
+- `src/vehicles.js` lofts the body panels, trims, tires and glazing from sections in metres. The coupe, taxi and school bus sample their ride surfaces from the same geometry. `src/warehouse.js` adds the forklift bodywork. `src/train.js` constructs the suspension, wheels, couplers and moving desert verge in the train's reference frame.
+
+Reopen the game to regenerate the meshes. To refresh the baked map photos run `node scripts/render-map.mjs`, then `npm run build`. Run `node tests/park-life.mjs` for coverage, bench contact and vehicle height probes, then `npm test` for the full course and offline checks.
+
+## Ion Spire
+
+The five Neo Seoul terraces, gates, lift, illuminated glazing, sky taxis and solar beacon are original procedural Hard Flip art. The tower advertisements, Seoul lettering and wayfinding use local canvas drawings, geometry and the existing bundled typefaces. No external services, additional third-party artwork or downloaded models were used.
+
+Edit the geometry and artwork in `src/ionSpire.js` and `src/ionCity.js`. The rideable features use the existing ramp materials and night panorama credited above. Run `node scripts/render-map.mjs 10` from the project root to capture the 720 × 500 cover, 25 in-engine spot photos and overhead plan, then `npm run build`. Run `node scripts/ion-tour.mjs release` to capture the ascent and descent with Kai in the gameplay camera, with separate high-quality side views of the ferry.
+
+## Street architecture and vehicle detail
+
+The facades, industrial roofs, mechanical parts and vehicle profiles are original procedural Hard Flip geometry. The lettering and textures use local canvas drawing, the existing fonts, sky maps and materials credited above. No external models, reference images, generation services or new licenses were required. The editable sources below regenerate the meshes as the park loads.
+
+- `src/city.js` aligns cast stone, air conditioners and recessed display cases with the existing Mercer atlases. It also builds the train windows, pitched metal roofs and rooftop plant. `src/neighborhood.js`, `src/school.js` and `src/props.js` build the perimeter blocks, campus architecture and barrel roofs. Shed details stay in the existing camera cutaway groups.
+- `src/vehicles.js` builds the coupe and cab profiles, glass, wheel hardware, lamps and taxi sign. The upper body, wheel trims and window seals feed their rendered faces into the ride-height sampler. `src/school.js` and `src/warehouse.js` supply bus and forklift hardware. `src/ionCity.js` lofts the traffic hulls and cabins using the same coachwork tools and keeps the flight path on the park replay clock.
+
+Run `node scripts/render-map.mjs` to refresh all map imagery, then `npm run build`, `node tests/park-life.mjs`, `node tests/ion-spire.mjs` and `npm test`. The vehicle checks compare ray intersections with board height in metres and verify the seven Ion traffic models move and rewind.
+
+## Perimeter architecture
+
+The six outdoor city and campus settings use original, locally generated meshes. In `src/neighborhood.js`, quarter-circle corners, stepped wings and pitched roofs shape the coastal hotels and the two rooftop districts. The pier pavilions use radial fabric panels. Bellwood's classroom wings in `src/school.js` and the Pacific hotels share the procedural clay tiles in `src/roofTiles.js`. Mercer's rowhouses, bay windows, mansards and stepped towers are built in `src/city.js`. The sloping glazed crowns in `src/ionCity.js` follow rings of varying width and offset. These additions reuse the existing materials and local facade artwork. No new third-party assets or external generation services are involved.
+
+Reopen a park to regenerate the scenery. Run `node scripts/render-map.mjs 0 1 2 3 5 10` to refresh the relevant map images, followed by `npm run build` and `npm test`.

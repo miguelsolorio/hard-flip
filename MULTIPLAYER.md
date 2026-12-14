@@ -57,7 +57,7 @@ Verify that the health endpoint returns `{"ok":true}` and try a shared park in t
 
 ## Operation
 
-- Each active browser opens one WebSocket at `/v1/parks/{0..5}?rider={0..2}`. The server assigns a guest slot and broadcasts membership. Clients send validated poses up to 10 times per second while peers are present. Positions are interpolated about 120 ms behind live. Travel starts a new pose sequence. The relay stores no profiles, scores, location history or chat.
+- Each active browser opens one WebSocket at `/v1/parks/{0..10}?rider={0..4}`. The server assigns a guest slot and broadcasts membership. Clients send validated poses up to 10 times per second while peers are present. Positions are interpolated about 120 ms behind live. Travel starts a new pose sequence. The relay stores no profiles, scores, location history or chat.
 - Production accepts the two HTTPS portfolio origins. Only local development enables loopback. There is no competitive authority. Treat guest movement as untrusted visual data.
 - On Workers Free a daily limit can make multiplayer unavailable until reset at 00:00 UTC. Other uses of the same account share its limits. See [current quotas](https://developers.cloudflare.com/durable-objects/platform/pricing/). The game backs off and retries without stopping the run. Keep Workers Free selected. No billing automation or automatic upgrade is configured.
 - For an incident, use Solo, check `/health`, Worker metrics and the GitHub Actions run. A successful health response tests routing only. Confirm the room itself with two players. Revert a faulty game commit on main to redeploy, or roll back a compatible Worker in Cloudflare. Keep the same Durable Object class and binding. No player data migration is required.

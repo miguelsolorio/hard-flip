@@ -24,7 +24,7 @@ try {
     const snap = name=>p.screenshot({path:folder+'/'+i+'-'+name+'.jpg',quality:92})
     await p.goto(new URL('../Hard-Flip.html',import.meta.url).href)
     await p.click('.pick[data-idx="1"]')
-    assert.equal(await p.locator('.locations .card').count(),6)
+    assert.equal(await p.locator('.locations .card').count(),11)
     await p.waitForTimeout(240)
     if (i === 3) {
       await snap('picker')

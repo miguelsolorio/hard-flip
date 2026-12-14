@@ -1,5 +1,7 @@
+import { parkedCars } from './vehicles.js'
+import { railSound } from './railSound.js'
 // Distances in metres. Positive local Z is the approach from the travel point.
-const { abs, cos, sin, PI, hypot, min, max } = Math
+const { abs, cos, sin, PI, hypot, min } = Math
 const signs = [-1, 1]
 const ivory = 0xeee7d0,
   silver = 0xbbbdb8,
@@ -11,27 +13,29 @@ const tile = (a, b) => [
   [0, b],
 ]
 
-export function createStreet({
-  index,
-  style,
-  tables,
-  solids,
-  poly,
-  rect,
-  rod,
-  box,
-  panel,
-  solid,
-  metal,
-  mural,
-  slab,
-  stripes,
-  light,
-  registerHeight,
-  addRail,
-  canvas,
-  lit,
-}) {
+export function createStreet(kit) {
+  const {
+    index,
+    style,
+    tables,
+    solids,
+    poly,
+    rect,
+    rod,
+    box,
+    panel,
+    solid,
+    metal,
+    mural,
+    slab,
+    stripes,
+    light,
+    registerHeight,
+    addRail,
+    rails,
+    canvas,
+    lit,
+  } = kit
   const { edge, accent, iron, line } = style
   const letters = lit(
     canvas(1024, 256, (g, w, h) => {
@@ -254,8 +258,10 @@ export function createStreet({
       for (const [r, y] of [
         [7.84, 0.84],
         [10.94, 0.36],
-      ])
+      ]) {
         addRail(ring(i, r, y), ring(i + 1, r, y))
+        if (rails) railSound.set(rails.at(-1),'marble')
+      }
       const tip = ring(i + 0.5, 6.34, 0.525)
       poly([ring(i, 4.13, 0.525), tip, ring(i + 1, 4.13, 0.525)], i % 2 ? 0x93c8ca : ivory, stripes)
       if (i % 2 === 0) {
@@ -344,76 +350,14 @@ export function createStreet({
     return spot('container', x, z - 2, 21, 25, 9, 3)
   }
 
+  let drawCar
   function car(x, z) {
+    drawCar ??= parkedCars(kit)
     z += 5
     function coupe(a, b, c) {
       const u = x + a,
         v = z + b
-      const p = (dx, y, dz) => [u + dx, y, v + dz]
-      const body = (dx, y, dz, w, h, d, color, m = metal) => box(...p(dx, y, dz), w, h, d, color, m)
-      // A tapered cabin, canted glass, rocker panels and dished alloy wheels.
-      body(0, 0.51, 0, 4.53, 0.48, 1.88, c)
-      body(-0.04, 0.81, 0, 4.39, 0.21, 1.84, c)
-      body(0, 0.246, 0, 4.1, 0.119, 1.72, rubber)
-      flat(u, v, 4.53, 1.89, 0.92)
-      const glass = [0x365571, 0x433341, 0x364896][index]
-      const A = (dx, t, s) => p(dx, 0.907 + t * 0.566, (0.913 - t * 0.21) * s)
-      for (const s of signs) {
-        const lo = s < 0 ? -1.53 : 1.27,
-          hi = s < 0 ? -1.02 : 0.65
-        poly([A(lo, 0, -1), A(lo, 0, 1), A(hi, 1, 1), A(hi, 1, -1)], glass, metal)
-        for (const [a, b, d, e] of [
-          [-1.53, -0.29, -0.29, -1.02],
-          [-0.2, 1.27, 0.65, -0.2],
-        ]) {
-          poly([A(a, 0, s), A(b, 0, s), A(d, 1, s), A(e, 1, s)], glass, metal)
-          rod(A(a, 0, s), A(e, 1, s), 0.043, c, metal, 4)
-          rod(A(b, 0, s), A(d, 1, s), 0.043, c, metal, 4)
-        }
-        rod(A(-1.59, 0, s), A(1.32, 0, s), 0.026, silver, metal, 4)
-        body(s * 2.25, 0.428, 0, 0.174, 0.18, 1.98, silver)
-        body(s * 2.273, 0.666, 0, 0.04, 0.23, 0.94, rubber)
-        body(s * 2.298, 0.53, 0, 0.032, 0.133, 0.355, ivory, solid)
-        for (const k of signs) {
-          body(s * 2.278, 0.713, 0.662 * k, 0.052, 0.175, 0.384, s < 0 ? 0xff3b1d : 0xffeed8, light)
-          const wheel = (dy, dz) => p(k * 1.468, 0.377 + dy, s * (0.908 + dz))
-          const axle = (r, R, z0, z1, m, color) => rod(wheel(0, z0), wheel(0, z1), r, color, m, 12, R)
-          axle(0.37, 0.37, -0.094, 0.084, solid, rubber)
-          axle(0.37, 0.253, 0.084, 0.107, solid, rubber)
-          axle(0.253, 0.225, 0.107, 0.109, metal, silver)
-          axle(0.225, 0.003, 0.109, 0.102, solid, iron)
-          for (let j = 0; j < 6; j++) {
-            const q = (j * PI) / 3
-            rod(
-              wheel(0, 0.122),
-              p(k * 1.468 + 0.224 * cos(q), 0.377 + 0.224 * sin(q), s * 1.021),
-              0.039,
-              silver,
-              metal,
-              4,
-              0.021,
-            )
-          }
-        }
-        body(-0.05, 0.515, s * 0.949, 2.08, 0.066, 0.019, ivory, solid)
-        body(0.02, 0.821, s * 0.951, 0.216, 0.04, 0.036, iron)
-        body(0.94, 0.987, s * 1.032, 0.236, 0.122, 0.233, c)
-      }
-      body(-0.185, 1.492, 0, 1.75, 0.085, 1.44, c)
-      for (const s of signs) {
-        rect(u - 0.185, 1.538, v + s * 0.275, 1.72, 0.194, ivory, stripes)
-        rect(u + 1.72, 0.919, v + s * 0.275, 0.815, 0.194, ivory, stripes)
-        rect(u - 1.89, 0.919, v + s * 0.275, 0.654, 0.194, ivory, stripes)
-      }
-      registerHeight(
-        u - 0.13,
-        v,
-        2.8,
-        1.826,
-        0,
-        (dx, dz) =>
-          0.92 + 0.61 * max(0, min(1, (dx + 1.4) / 0.51, (1.4 - dx) / 0.62, (0.913 - abs(dz)) / 0.21)),
-      )
+      drawCar(u, v, c, false, a === 0)
       for (const k of signs) rect(u + 2.81 * k, 0.01, v, 0.125, 3.26, ivory)
       rect(u, 0.011, v - 1.56, 5.6, 0.14, ivory)
     }

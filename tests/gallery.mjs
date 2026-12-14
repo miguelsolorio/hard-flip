@@ -11,11 +11,25 @@ try {
   await page.waitForFunction(() =>
     Array.from(document.querySelectorAll('.featureCard img')).every((img) => img.naturalWidth > 0),
   )
-  assert.equal(await page.locator('.featureCard').count(), 29)
-  assert.equal(new Set(await page.locator('.featureCard strong').allTextContents()).size, 29)
-  assert.deepEqual(await page.locator('.featureCrop').count(), 9)
-  assert.deepEqual(await page.locator('.featureCard:has(.featureCrop) strong').allTextContents(),
+  assert.equal(await page.locator('.featureCard').count(), 45)
+  assert.equal(await page.locator('.featureCard img').count(), 45)
+  assert.equal(new Set(await page.locator('.featureCard strong').allTextContents()).size, 45)
+  assert.equal(await page.locator('.featureCrop').count(), 25)
+  const crops = await page.locator('.featureCard:has(.featureCrop)').evaluateAll(cards =>
+    cards.map(card => [Number(card.querySelector('img').dataset.sheet), card.querySelector('strong').textContent]))
+  assert.deepEqual(crops.filter(([park]) => park < 6).map(([, name]) => name),
     ['Bleachers','Conveyor','Subway','Hurdles','I-beams','Curbs','Ball court','Pallets','Roadworks'])
+  assert.deepEqual(crops.filter(([park]) => park >= 6), [
+    [6,'Ferris wheel'], [7,'Train transfer'], [8,'Turntable'], [9,'Cover jump'],
+    [10,'Pulse pad'], [10,'Sky lift'], [10,'Mag rail'], [10,'Roof boost'],
+    [6,'Surf gap'], [7,'Boxcar'], [8,'Speaker'], [9,'Paper folds'],
+    [6,'Arcade'], [8,'Crossfader'], [9,'Staples'], [8,'Patch cable'],
+  ])
+  assert.equal(await page.locator('.featureCard:has-text("Turntable") img').evaluate(img => img.style.translate),
+    '-40% -40%', 'Turntable should show Side A')
+  assert.deepEqual(await page.locator('.featureCard.gated strong').allTextContents(),
+    ['Cover jump','Paper folds','Staples'])
+  assert.deepEqual(await page.locator('.featureLock').allTextContents(), Array(3).fill('Print issues 01–06'))
   for (const [width, height] of [
     [1366, 900],
     [390, 844],
@@ -27,6 +41,11 @@ try {
     assert.equal(await page.locator('.panel').evaluate((el) => el.scrollWidth <= el.clientWidth), true)
     if (process.env.SNAP) await page.screenshot({ path: '/tmp/feat-gallery-' + width + '.jpg', quality: 91 })
   }
+  await page.locator('.featureCard.gated').first().click()
+  assert.equal(await page.locator('dialog h2').textContent(), 'Final cut')
+  assert.equal(await page.locator('[data-action=assignment]').count(), 0)
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('.featureGrid')
   await page.keyboard.press('Escape')
   await page.click('[data-action=features]')
   await page.keyboard.press('ArrowRight')

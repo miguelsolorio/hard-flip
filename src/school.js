@@ -1,3 +1,6 @@
+import { roofTiles } from './roofTiles.js'
+import { coachwork } from './vehicles.js'
+
 // Bellwood High. Distances in metres. The spaces between the lines form
 // four rows of buildings, with open east-west paths at each intersection.
 export function school(kit) {
@@ -7,8 +10,8 @@ export function school(kit) {
   const sides = [-1, 1]
   const navy = 0x14324a, teal = 0x147477, gold = 0xffb329, cream = 0xfff4da
   const steel = 0x6d7880, ink = 0x202637, brick = 0xb55e44
-  const block = (x, z, w, d, h) => {
-    solids.push({ x, z, w, d, h })
+  const block = (x, z, w, d, h, vehicle = false) => {
+    solids.push({ x, z, w, d, h, vehicle })
     rect(x, 0.016, z, w * 1.75, d * 1.45, 0x34252a, decal)
   }
   const uv = (x, y, w, h) => [[x, y + h], [x + w, y + h], [x + w, y], [x, y]]
@@ -99,6 +102,25 @@ export function school(kit) {
   function masonry(x, y, z, w, h, a) {
     panel(x, y, z, w, h, a, 0xffffff, brickwork, [[0, 0], [w / 3, 0], [w / 3, h / 3], [0, h / 3]])
   }
+  const bulletin = lit(canvas(512,384,g => {
+    g.fillStyle = '#554633'
+    g.fillRect(0,0,512,384)
+    for (let i=0;i<7;i++) {
+      g.save()
+      g.translate(74+i%4*114,105+Math.floor(i/4)*157)
+      g.rotate(.085*Math.sin(i*8))
+      g.fillStyle = ['#fff9d8','#e4ae4a','#7abaca'][i%3]
+      g.fillRect(-52,-80,105,148)
+      g.fillStyle = '#132839'
+      g.font = 'bold 22px sans-serif'
+      g.textAlign = 'center'
+      g.fillText(['CLUBS','TRYOUTS','JAZZ','EXAMS','ART','HAWKS','GAMES'][i],0,-46,91)
+      for (let j=0;j<7;j++) g.fillRect(-39,12*j-18,65+12*Math.cos(j),5)
+      g.fillStyle = '#b0231a'
+      g.fillRect(-5,-78,10,10)
+      g.restore()
+    }
+  }))
   function wing(x, z, floors, id, d = 24) {
     const h = floors * 4 + 0.8
     const paint = id % 2 ? teal : navy
@@ -112,15 +134,51 @@ export function school(kit) {
       const front = z + s * (d / 2 + 0.03)
       masonry(x, h / 2, front, 8.4, h - 0.7, s < 0 ? PI : 0)
       panel(x, 1.42, front + s * 0.04, 4, 2.84, 0, 0xffffff, print, uv(1, 1538, 510, 507))
-      box(x, 2.95, front + s * 0.42, 6, 0.23, 1.06, paint)
-      sign(id, x, 3.67, front + s * 0.06, 7.25, 1, s < 0 ? PI : 0)
-      for (let k = 1; k < floors; k++)
-        panel(x, 2.12 + k * 4, front + s * 0.05, 6.6, 2.3, 0, 0xffffff, print, uv(3, 1027, 1018, 506))
+      const b = (u,y,v,w,h,d,c,m) => box(x+u,y,front+s*v,w,h,d,c,m)
+      // A projecting portal with bronze pulls, sidelights and a notice case.
+      b(0,2.971,.435,5.9,.229,1.19,paint)
+      b(0,2.94,1.04,5.91,.057,.05,gold)
+      b(0,3.687,.071,7.42,1.08,.19,ink)
+      sign(id,x,3.687,front+s*.177,7.25,1,s<0?PI:0)
+      for (let j=-2;j<=2;j++) b(j,1.42,.079,.062,2.84,.095,steel)
+      for (const t of sides) {
+        b(t*2.098,1.42,.081,.159,2.84,.27,cream)
+        b(t*2.58,2.14,.102,.273,.508,.187,ink)
+        b(t*2.58,2.14,.204,.195,.373,.054,cream,kit.light)
+        b(t*3.776,h/2,.044,.312,h,.223,0x9e4e35)
+        rod([x+2.78*t,2.456,front],[x+2.78*t,2.88,front+s*.942],.042,paint)
+        for (const m of sides) b(t+m*.116,1.263,.129,.045,.368,.107,gold)
+      }
+      b(-s*3.194,1.58,.07,.889,.782,.148,steel)
+      panel(x-s*3.194,1.58,front+s*.153,.818,.709,s>0?0:PI,0xffffff,bulletin)
+      if (id % 3 !== 1) {
+        // Stepped masonry parapet and a slatted attic vent.
+        for (let j=0;j<3;j++) b(0,h+.23+j*.28,-.32,7.81-j*1.637,.326,.664,brick)
+        b(0,h+.985,-.32,4.73,.128,.826,cream)
+        for (let j=0;j<4;j++) b(0,h+.313+j*.156,.044,2.816,.092,.129,paint)
+      }
+      for (let k = 1; k < floors; k++) {
+        const y = 2.12 + k*4
+        panel(x,y,front+s*.05,6.6,2.3,0,0xffffff,print,uv(3,1027,1018,506))
+        b(0,y-1.188,.139,6.93,.154,.387,cream)
+        b(0,y+1.223,.28,7.1,.158,.645,paint)
+        for (let j=-2;j<=2;j++) b(j*1.65,y,.118,.082,2.32,.204,cream)
+      }
       for (let j = -1; j <= 1; j++) {
         const v = z + j * d / 3
         for (let k = 0; k < floors; k++) {
           const locker = k === 0 && (j || id === 2)
           const door = !k && !j
+          const span = d/3-.72
+          if (locker) {
+            for (const y of [.305,2.693]) box(x+s*4.268,y,v,.146,.114,span+.12,steel)
+            for (let n=-3;n<=3;n++) box(x+s*4.28,1.49,v+n*span/6,.089,2.35,.047,ink)
+          } else if (k) {
+            box(x+s*4.323,4*k+.894,v,.47,.12,span+.24,cream)
+            box(x+s*4.454,4*k+3.226,v,.73,.131,span+.34,paint)
+            for (let n=-2;n<=2;n++)
+              box(x+s*4.335,4*k+2.047,v+n*span/4,.255,2.24,.088,cream)
+          }
           panel(x + s * 4.24, 2.04 + 4 * k - (locker ? 0.55 : door ? 0.52 : 0), v, d / 3 - 0.72,
             locker ? 2.33 : door ? 3.04 : 2.23, a, 0xffffff, print,
             uv(locker ? 1028 : 3, 1028 + (locker ? id % 2 : +door) * 512, 1016, 504))
@@ -249,45 +307,120 @@ export function school(kit) {
     }
   }
 
+  const { wheel, body, finish, windshield } = coachwork(kit)
+  const stop = lit(canvas(256,256,g => {
+    g.fillStyle = '#bd1c13'
+    g.fillRect(0,0,256,256)
+    g.fillStyle = 'white'
+    g.textAlign = 'center'
+    g.font = '900 78px sans-serif'
+    g.fillText('STOP',128,157,222)
+    g.strokeStyle = 'white'
+    g.lineWidth = 8
+    g.beginPath()
+    for (let j=0;j<=8;j++) g.lineTo(128+130*cos(PI*(j+.5)/4),128+130*sin(PI*(j+.5)/4))
+    g.stroke()
+  }))
   function bus(x, z) {
     const yellow = 0xffaf12
-    block(x, z - 0.76, 2.58, 10.26, 3.18)
-    solids.push({ x, z: z + 5.1, w: 2.52, d: 1.46, h: 2.05 })
-    registerHeight(x, z - 0.76, 2.54, 10.26, 0, () => 3.18)
-    registerHeight(x, z + 5.1, 2.52, 1.46, 0, () => 2.05)
-    box(x, 0.7, z, 2.48, 0.46, 11.72, ink)
-    box(x, 1.46, z, 2.51, 1.18, 11.64, yellow)
-    box(x, 2.55, z - 0.76, 2.48, 1.1, 10.15, yellow)
-    box(x, 3.11, z - 0.76, 2.54, 0.14, 10.26, cream)
+    block(x, z - 0.76, 2.58, 10.26, 3.18, true)
+    solids.push({ x, z: z + 5.1, w: 2.52, d: 1.46, h: 2.05, vehicle: true })
+    const p = (u, y, v) => [x - v, y, z + u]
+    const { skin, deck } = body(p, 2.58, 11.8)
+    skin([[.39, -5.66, 5.65, 1.1, .31, -.62], [.64, -5.84, 5.8, 1.23, .24],
+      [.93, -5.84, 5.8, 1.23, .24], [1.12, -5.84, 4.36, 1.25, .16],
+      [1.79, -5.84, 4.36, 1.25, .16], [2.87, -5.84, 4.32, 1.235, .16, .07],
+      [3.046, -5.81, 4.29, 1.208, .21, .36], [3.145, -5.74, 4.21, 1.08, .28, 1.24],
+      [3.18, -5.68, 4.15, .89, .24, 1.56]], i => i >= 7 ? cream : i < 2 ? ink : yellow)
+    // The crown of the hood remains at the rideable height, with rolled
+    // fenders beside a narrower, forward-sloping engine cover.
+    skin([[.88, 4.01, 5.82, 1.24, .27], [1.35, 4.03, 5.79, 1.24, .27, .27],
+      [1.54, 4.03, 5.735, 1.1, .24, 1.2], [1.58, 4.03, 5.715, .813, .23, .84],
+      [1.916, 4.03, 5.644, .732, .18, .52], [2.05, 4.03, 5.44, .585, .15, 1.56]], yellow)
     for (const s of sides) {
-      for (const dz of [-3.82, 3.8]) {
-        const axle = t => [x + s * t, 0.52, z + dz]
-        rod(axle(1.02), axle(1.31), 0.52, ink, solid, 16)
-        rod(axle(1.31), axle(1.34), 0.52, ink, solid, 16, 0.29)
-        rod(axle(1.34), axle(1.35), 0.29, steel, metal, 12, 0.12)
-        rod(axle(1.35), axle(1.36), 0.12, ink, solid, 8, 0)
+      for (const dz of [-3.82, 4.538]) {
+        wheel(p, dz, s, 1.27, .52, ink, 0, deck)
+        rect(x + s * 1.085, .018, z + dz, 1.31, 1.69, ink, decal)
       }
-      const a = s < 0 ? PI : 0
-      const face = z - 0.76 + s * 5.075
-      sign(11, x, 2.96, face + s * 0.026, 1.6, 0.26, a)
+      const face = z + (s > 0 ? 4.328 : -5.846)
+      sign(11, x, 2.938, face + s * .017, 1.52, .235, s < 0 ? PI : 0)
+      box(x,2.44,face+s*.006,2.215,.813,.04,ink)
       for (const k of sides) {
-        box(x + k * 0.59, 2.44, face + s * 0.012, 1.12, 0.73, 0.026, 0x223b50)
-        box(x + k * 1.02, 2.95, face + s * 0.018, 0.29, 0.14, 0.04, 0xab1b10)
+        panel(x + k * .558, 2.445, face + s * .03, 1.065, .744, 0, 0xffffff, windshield())
+        for (let j = 0; j < 2; j++) {
+          const lens = y => [x + k * (.867 + j * .18), 2.936, face + s * y]
+          rod(lens(-.044), lens(.044), .089, ink, solid, 12)
+          rod(lens(.044), lens(.07), .073, j ? 0xd62512 : 0xff8b12, finish, 12, 0)
+        }
       }
-      for (const y of [1.16, 1.78, 1.98]) box(x + s * 1.26, y, z, 0.03, 0.074, 11.62, ink)
+      for (const y of [1.16, 1.78, 1.98]) box(x + s * 1.25, y, z - .77, .04, .074, 9.89, ink)
       for (let i = 0; i < 11; i++) {
-        const v = z - 5.29 + i * 0.91
-        box(x + s * 1.244, 2.48, v, 0.028, 0.84, 0.8, 0x1a3346)
-        box(x + s * 1.262, 2.68, v, 0.018, 0.33, 0.74, 0x547384)
+        const v = z - 5.248 + i * .894
+        if (s < 0 && i === 9) {
+          box(x - 1.26, 1.676, v, .09, 2.37, .892, ink)
+          for (const k of sides) for (const y of [1.3, 2.344])
+            box(x - 1.31, y, v + k * .21, .026, .862, .329, 0x24435d, finish)
+        } else {
+          box(x+s*1.246,2.446,v,.048,.92,.867,ink)
+          panel(x+s*1.277,2.45,v,.804,.83,PI/2,0xffffff,windshield())
+          box(x+s*1.279,2.018,v,.037,.042,.868,steel,finish)
+          if (i % 3 === 0) box(x+s*1.262,.805,v,.035,.065,.181,0xff811a,kit.light)
+          panel(x + s * 1.284, 2.606, v, .803, .037, PI / 2, ink, finish)
+        }
       }
-      sign(10, x + s * 1.28, 1.5, z, 3.6, 0.43, -s * PI / 2)
-      box(x + s * 0.99, 1.29, z + 5.83, 0.37, 0.22, 0.05, cream)
-      box(x + s * 0.99, 1.29, z - 5.83, 0.24, 0.38, 0.05, 0xb82313)
-      box(x, 0.77, z + s * 5.91, 2.61, 0.22, 0.2, ink)
-      rect(x + s * 1.96, 0.017, z, 0.12, 14, gold, stripes)
+      sign(10, x + s * 1.272, 1.5, z, 3.6, .43, -s * PI / 2)
+      rod(p(4.34, 2.07, s * .72), p(4.36, 2.327, s * .208), .018, ink)
+      rod(p(4.03, 2.73, s * 1.18), p(4.42, 2.77, s * 1.498), .027, ink)
+      box(...p(4.42, 2.54, s * 1.49), .162, .5, .11, ink)
+      box(...p(4.364, 2.54, s * 1.49), .139, .461, .013, 0x849ba8, finish)
+      box(...p(5.763, 1.22, s * .932), .413, .286, .085, ink)
+      for (const k of sides) {
+        const lamp = t => p(t,1.23,s*(.932+.09*k))
+        rod(lamp(5.8),lamp(5.836),.083,0xcbd0ca,finish,12,.065)
+        rod(lamp(5.836),lamp(5.84),.065,cream,kit.light,12,0)
+      }
+      // Emergency exit, hinge straps and stacked marker lenses.
+      box(x+s*.491,1.59,z-5.86,.036,1.329,.043,ink)
+      box(x+s*.471,1.58,z-5.889,.087,.098,.04,steel,finish)
+      for (let j=0;j<3;j++) {
+        const pt = t => p(t,1.154+j*.269,s*.89)
+        rod(pt(-5.837),pt(-5.89),.127,ink,solid,12)
+        rod(pt(-5.89),pt(-5.916),.107,[cream,0xdf2711,0xff8e12][j],kit.light,12,0)
+      }
+      for (let j=0;j<4;j++)
+        box(x+s*.786,1.714,z+4.756+.096*j,.036,.144,.04,ink)
+      for (const dz of [-3.82,4.538]) box(x+s*1.088,.485,z+dz-.57,.389,.64,.053,ink)
+      for (let j=0;j<8;j++)
+        box(x+s*1.257,1.48,z-4.49+.091*j,.028,.326,.045,ink)
+      for (const q of [-2.86,-1.32,1.18,2.71]) {
+        box(x+s*1.251,.891,z+q,.016,.45,.021,0x865017)
+        box(x+s*1.264,1.033,z+q-.162,.029,.054,.153,ink)
+      }
+      box(x, .74, z + s * 5.869, 2.56, .26, .216, ink)
+      registerHeight(x, z + s * 5.869, 2.56, .216, 0, () => .87)
+      rect(x + s * 1.96, .017, z, .12, 14, gold, stripes)
     }
-    box(x, 1.44, z + 5.84, 1.32, 0.98, 0.08, ink)
-    for (let i = -4; i <= 4; i++) box(x, 1.45 + 0.094 * i, z + 5.89, 1.2, 0.042, 0.04, steel)
+    box(x,1.481,z-5.853,.98,1.19,.03,ink)
+    box(x,1.481,z-5.875,.915,1.13,.027,yellow)
+    panel(x,1.366,z-5.894,.71,.606,0,0xffffff,windshield())
+    box(x+.267,1.816,z-5.914,.201,.053,.046,ink)
+    box(x-.763,.754,z-5.989,.42,.18,.022,cream)
+    // Folded stop paddle on the driver's side. Triangles clip the lettering
+    // to the octagon without adding a transparent material to the bus.
+    box(x+1.29,1.633,z+2.923,.094,.428,.18,ink)
+    const oct = j => [cos(PI*(j+.5)/4),sin(PI*(j+.5)/4)]
+    for (let j=0;j<8;j++) {
+      const pts = [[0,0],oct(j),oct(j+1)]
+      poly(pts.map(([u,v])=>[x+1.325,1.615+v*.394,z+2.517+u*.394]),0xffffff,stop,
+        pts.map(([u,v])=>[.5-u*.5,.5+v*.5]))
+    }
+    box(x, 1.389, z + 5.804, 1.376, 1.036, .095, steel, finish)
+    registerHeight(x, z + 5.804, 1.376, .095, 0, () => 1.907)
+    box(x, 1.389, z + 5.855, 1.26, .929, .042, ink)
+    registerHeight(x, z + 5.855, 1.26, .042, 0, () => 1.8535)
+    registerHeight(x, z + 5.89, 1.2, .04, 0, () => 1.787)
+    for (let i = -4; i <= 4; i++) box(x, 1.39 + .094 * i, z + 5.89, 1.2, .042, .04, steel, finish)
+    box(x, .76, z + 5.984, .443, .176, .022, cream)
   }
   for (const x of [-77.2, -72.8]) bus(x, 120 + (x + 75) * 1.7)
   bus(75, -57)
@@ -384,22 +517,79 @@ export function school(kit) {
       [[0, 0], [24, 0], [24, 0.2], [0, 0.2]])
     rect(45, 0.011, z - 0.57, 144, 0.075, cream)
   }
+  // Outside the walls, stagger the classroom ranges and turn the shorter
+  // wings towards the track. A tile repeat spans 3.2 m on each roof pitch.
+  const tile = roofTiles(kit)
+  const sash = uv(2, 1027, 1020, 505)
+  function perimeter(x, z, side, across, height, id) {
+    // Local u runs along the boundary and v increases towards the rider.
+    const p = (u, y, v) => across ? [x + u, y, z - side * v] : [x - side * v, y, z + u]
+    const b = (u, y, v, w, h, d, c) => box(...p(u, y, v), across ? w : d, h, across ? d : w, c)
+    const angle = across ? 0 : PI / 2
+    const end = id % 2 ? 1 : -1
+    const finish = [0xe6bd91, 0xe9d8bc, 0xd99770, 0xf1dfc1][id % 4]
+    const paint = id % 3 ? teal : navy
+    const floors = Math.max(2, Math.round(height / 3.8))
+    const span = (across ? 38 : 36) - id % 3
+    const short = 9 + (id * 3) % 7
+    function range(mid, front, w, d, levels, cross) {
+      const h = levels * 3.8 + .35, centre = front - d / 2
+      const bays = Math.round(w / 6.5), pitch = w / bays
+      b(mid, h / 2 - .03, centre, w, h + .06, d, cross ? 0xf3dfbd : finish)
+      for (let j = 0; j < levels; j++) {
+        const y = j * 3.8 + 2.05
+        for (let i = 0; i < bays; i++) {
+          const u = mid - w / 2 + (i + .5) * pitch
+          panel(...p(u, y, front + .04), pitch - .94, 2.1, angle, 0xffffff, print, sash)
+        }
+        b(mid, y - 1.13, front + .13, w - .5, .17, .38, cream)
+        if (j < levels - 1) b(mid, y + 1.21, front + .25, w, .18, .77, paint)
+        const flank = mid + (cross ? end : -end) * (w / 2 + .04)
+        for (const s of sides)
+          panel(...p(flank, y, centre + s * d / 4), d / 2 - 1.32, 2.1, angle + PI / 2, 0xffffff, print, sash)
+      }
+      for (let i = 0; i <= bays; i++)
+        b(mid + (i - bays / 2) * (w - .46) / bays, h / 2, front + .12, .45, h, .34, cross ? brick : cream)
+      b(mid, h, centre, w + 1.2, .32, d + 1.2, 0x7c4938)
+      b(mid, h - .22, centre, w + .88, .12, d + .88, cream)
+
+      // Ridge coordinates. The cross wing can end in a gable or a hip.
+      const a = (cross ? d : w) / 2 + .6, r = (cross ? w : d) / 2 + .6
+      const gable = cross && id % 3 !== 1
+      const ridge = gable ? a : a - r * .82
+      const rise = r * (gable ? .47 : .34), run = Math.hypot(rise, r)
+      const roof = (u, v, lift) => p(mid + (cross ? v : u), h + .16 + lift, centre + (cross ? u : v))
+      for (const s of sides) {
+        poly([roof(-a, s * r, 0), roof(a, s * r, 0), roof(ridge, 0, rise), roof(-ridge, 0, rise)],
+          0xffffff, tile, [[-a, 0], [a, 0], [ridge, run], [-ridge, run]].map(([u, v]) => [u / 3.2, v / 3.2]))
+        const cap = [roof(s * a, -r, 0), roof(s * a, r, 0), roof(s * ridge, 0, rise)]
+        if (gable) poly(cap, cream)
+        else poly(cap, 0xffe3cd, tile, [[-r / 3.2, 0], [r / 3.2, 0], [0, Math.hypot(a - ridge, rise) / 3.2]])
+        for (const k of sides)
+          rod(roof(s * a, k * r, 0), roof(s * ridge, 0, rise), .14, brick, solid, 5)
+      }
+      rod(roof(-ridge, 0, rise), roof(ridge, 0, rise), .17, brick, solid, 5)
+      if (gable) {
+        for (let i = 0; i < 4; i++)
+          b(mid, h + .6 + i * .27, front + .64, 3.2 - .42 * i, .16, .14, paint)
+      } else if (!cross && id % 3) {
+        const u = mid - end * w * .29, y = h + rise + 1
+        b(u, (h + y) / 2, centre - 1.8, 1.45, y - h, 1.14, brick)
+        b(u, y, centre - 1.8, 1.76, .25, 1.44, cream)
+      }
+    }
+    range(-end * short / 2, 0, span - short, 13 + id % 4, floors, false)
+    range(end * (span - short) / 2, 3.5 + id % 4, short, 17, floors + (floors === 2 || id % 4 === 1 ? 1 : -1), true)
+  }
   for (const s of sides) {
     rect(0, -0.045, s * 184, 380, 64, 0x668058)
     rect(s * 151, -0.036, 0, 52, 307, 0x708555)
     box(s * 139, 2.1, 0, 0.9, 4.2, 339, 0xb57658)
     box(0, 2.1, s * 167, 280, 4.2, 0.9, 0xb57658)
     for (let j = -3; j <= 3; j++) {
-      const h = 7 + rand() * 10, x = j * 44, z = j * 50
-      box(s * 158, h / 2, z, 27, h, 38, j % 2 ? 0xc49277 : 0xf0daba)
-      box(x, h / 2, s * 183, 42, h, 22, j % 2 ? 0xf0daba : 0xb2644c)
-      for (let k = 3.8; k < h - 1; k += 3.8) {
-        for (let l = -2; l <= 2; l++) {
-          const window = uv(2, 1027, 1020, 505)
-          panel(s * 144.4, k, z + l * 7.3, 6.4, 2.13, PI / 2, 0xffffff, print, window)
-          panel(x + l * 8, k, s * 171.88, 7, 2.13, 0, 0xffffff, print, window)
-        }
-      }
+      const h = 7 + rand() * 10, id = j + 3 + (s > 0 ? 7 : 0)
+      perimeter(s * 151, j * 50, s, false, h, id)
+      perimeter(j * 44, s * 179, s, true, h, id + 14)
     }
   }
   const palm = unlit(assets.palms, { alphaTest: 0.48 })

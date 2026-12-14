@@ -1,15 +1,18 @@
+import { darkroom, issues, earnsIssue, printIssue } from './issues.js'
+import { rack, briefing } from './press.js'
 import { locations } from './locations.js'
 import { createGamepadReader } from './gamepad.js'
 import { onlineAvailable, onlineEnabled, setOnline, joinPark, leavePark, publishPose } from './network.js'
 import { drawGuests, parkStatus } from './onlineUI.js'
 import { bindTouch } from './touch.js'
 import { openPhoto } from './photo.js'
-import { highlights, featureGallery, loadFeatureSheets, navigateGallery } from './gallery.js'
+import { highlights, featureGallery, loadFeatureSheets, navigateGallery, featuredSpot } from './gallery.js'
 import { createMap, loadMap } from './map.js'
 import { spotAt } from './districts.js'
 import './style.css'
 import {
   createIcons,
+  BookOpen,
   MapPin,
   Star,
   Layers,
@@ -42,6 +45,7 @@ const icons = () =>
   createIcons({
     nameAttr: 'data-icon',
     icons: {
+      BookOpen,
       MapPin,
       Star,
       Layers,
@@ -70,15 +74,15 @@ const icons = () =>
 const fmt = (score) => score.toLocaleString('en-US')
 const labels = ['Skater', 'Location', 'Mode']
 const names = [
-  ['Kai Reyes', 'Nova Brooks', 'Axel West'],
+  ['Kai Reyes', 'Nova Brooks', 'Axel West', 'Luz', 'Echo'],
   locations.map((park) => park.name),
   ['2 Min Session', 'Free Skate'],
 ]
 const stats = [
-  ['All-rounder', 'Speed + Air', 'Balance + Flips'],
+  ['All-rounder', 'Speed + Air', 'Balance + Flips', 'Night shift', 'Silver ghost'],
   locations.map((park) => park.detail),
 ]
-const specials = ['Laser Flip', 'Rocket Air', 'Impossible']
+const specials = ['Laser Flip', 'Rocket Air', 'Impossible', 'Clock Out', 'Afterimage']
 const save = (key, value) => {
   try {
     localStorage.setItem('hf:' + key, JSON.stringify(value))
@@ -91,12 +95,19 @@ const read = (key, fallback) => {
     return fallback
   }
 }
+const press = darkroom()
 const choices = read('setup', [0, 0, 0])
+for (const i of [0,1,2]) if (!names[i][choices[i]] || press.locked(i,choices[i])) choices[i]=0
+let distance = read('distance',1), reduced = read('reduced',matchMedia('(prefers-reduced-motion: reduce)').matches)
+let vibration = read('vibration',true), actuator, assignment, qualityUntil = 0, printing = false, lineStart = 0
 const savedRecords = read('scores', [])
 const records = names[2].map((_, mode) => locations.map((_, i) => savedRecords[mode]?.[i] ?? 0))
 const best = () => records[choices[2]][choices[1]]
 const covers = import.meta.glob('./maps/cover*.webp', { eager: true, query: '?url', import: 'default' })
-const photo = (row, i) => row === 1 && i >= 3
+const portraits = import.meta.glob('./maps/rider*.webp',{eager:true,import:'default'})
+const photo = (row, i) => row === 0 && i>=3
+  ? '<img alt="" class="photo" src="'+portraits['./maps/rider'+i+'.webp']+'">'
+  : row === 1 && i >= 3
   ? '<img alt="" class="photo" src="' + covers['./maps/cover' + i + '.webp'] + '">'
   : '<div class="photo" style="--x:' + i * 50 + '%;--y:' + row * 100 + '%"></div>'
 const dialog = $('dialog')
@@ -154,6 +165,7 @@ function syncOnline() {
 }
 function change(i, d) {
   choices[i] = (choices[i] + d + names[i].length) % names[i].length
+  while (press.locked(i,choices[i])) choices[i] = (choices[i]+Math.sign(d)+names[i].length)%names[i].length
   save('setup', choices)
   drawMenu()
 }
@@ -163,7 +175,9 @@ function show(title, content, small = false, label = 'Hard Flip', canClose = tru
   icons()
   if (!dialog.open) dialog.showModal()
   dialog.querySelector('.panel').scrollTop = 0
-  dialog.querySelector('button.active,button.selected')?.focus({ preventScroll: true })
+  const selected = dialog.querySelector('button.active,button.selected')
+  selected?.focus({ preventScroll: true })
+  if (selected?.matches('.card')) selected.scrollIntoView({block:'nearest'})
 }
 function hide() {
   dialog.close()
@@ -171,6 +185,19 @@ function hide() {
 }
 function close() {
   if (modal === 'sound') radio.stop()
+  if (modal === 'featureGate') {
+    const index = dialog.querySelector('[data-feature]').dataset.feature
+    handlers.features()
+    dialog.querySelector('.featureCard[data-idx="' + index + '"]').focus()
+    return
+  }
+  if ((modal === 'unlocks' || modal === 'reveal') && unlockOrigin) {
+    const {row,value} = unlockOrigin
+    picker(row)
+    dialog.querySelector('.card[data-value="' + value + '"]').focus()
+    return
+  }
+  if (modal === 'issue' || modal === 'unlocks' || modal === 'reveal') return handlers.press()
   if (page === 'pause') {
     if (modal === 'pause' || (modal === 'map' && directMap)) resume()
     else pauseMenu()
@@ -188,7 +215,7 @@ function picker(i) {
     .map((name, j) =>
       i === 2
         ? option('set', name, j ? 'Unlimited' : '02:00', choices[i] === j, `data-idx="2" data-value="${j}"`)
-        : `<button class="card ${choices[i] === j ? 'selected' : ''}" data-action="set" data-idx="${i}" data-value="${j}">${photo(i, j)}<div class="check">${icon('Check')}</div><strong>${name}</strong><small>${stats[i][j]}</small><span>${i === 0 ? '★ ' + specials[j] : 'Best &nbsp; ' + fmt(records[choices[2]][j])}</span></button>`,
+        : `<button class="card ${press.locked(i,j)?'locked':''} ${choices[i] === j ? 'selected' : ''}" data-action="set" data-idx="${i}" data-value="${j}">${photo(i, j)}<div class="check">${icon('Check')}</div><strong>${name}</strong><small>${stats[i][j]}</small><span>${press.locked(i,j) || (i === 0 ? '★ ' + specials[j] : 'Best &nbsp; ' + fmt(records[choices[2]][j]))}</span></button>`,
     )
     .join('')
   show(
@@ -282,6 +309,8 @@ function guide(tab = padActive ? 2 : touchMode ? 3 : 0) {
   show(
     'Controls',
     body +
+      '<p><strong>After Hours</strong> · Pause for Cover Shots, camera settings and Pocket Filmer (F). In Free Skate, press Q or RT while rolling to mark your approach, then T or L3 to retry. In the filmer use ← / → to scrub, ↑ / ↓ to select and A to confirm. Skate doubles to follow your last take. Match a trick nearby and bank it for 750.</p>' +
+      '<p><strong>Darkslide</strong> · Hold Grind and Flip together at a rail. Let go of Grind to turn the board back over. <strong>Wallride</strong> · Jump at a shallow angle along a mural and hold Grind. Release to wallie, then catch the high rail.</p>' +
       '<p><strong>Big air</strong> · Build speed across the halfpipe. Hold Ollie up the wall or ramp to launch at the lip. Hold Grab in the air and steer to spin. Tap Flip or a charged Special during the grab to chain tricks. Release steering to line up the landing.</p>' +
       '<p><strong>First 3× combo</strong> · Flip, hold Manual as you land, then tap Grab. Release Manual during the grab and ride away. A fresh jump from flat ground banks the previous line.</p>' +
       '<p>After fast travel in Free Skate, pause and choose Retry last drop-in to practise the same line. You keep banked points and discoveries.</p>' +
@@ -342,7 +371,12 @@ function disconnect() {
   drawGuests([])
   leavePark()
 }
+function pauseHints() {
+  if (padActive) return { resume:'Menu', marker:'RT', retry:'L3', map:'R3', photo:'', film:'', reset:'View' }
+  return { resume:'Esc', marker:touchMode?'':'Q', retry:touchMode?'':'T', map:'M', photo:'C', film:'F', reset:'R' }
+}
 function pauseMenu() {
+  const hints = pauseHints()
   if (page === 'play') {
     if (onlineAvailable) parkMap.snapshot(engine.peerMarkers())
     disconnect()
@@ -355,15 +389,19 @@ function pauseMenu() {
     'Paused',
     (lostPad ? '<div class="padLost" role="status">Controller disconnected · Press a button to reconnect</div>' : '') +
     '<div class="options">' +
-      option('resume', 'Resume', padActive ? 'Menu' : 'Esc', true) +
-      (lastDrop ? option('retry', 'Retry last drop-in', padActive ? 'L3' : touchMode ? '' : 'T') : '') +
-      option('map', 'Park map', padActive ? 'R3' : 'M') +
-      option('photo', 'Photo mode', padActive ? '' : 'C') +
+      option('resume', 'Resume', hints.resume, true) +
+      (choices[2] ? option('marker','Set session marker',hints.marker) : '') +
+      (lastDrop || engine.state.marker ? option('retry', engine.state.marker ? 'Retry marker' : 'Retry last drop-in', hints.retry) : '') +
+      option('map', 'Park map', hints.map) +
+      option('photo', 'Photo mode', hints.photo) +
+      option('film','Pocket filmer',hints.film) +
+      option('press','Cover shots',press.covers.filter(Boolean).length+' / '+issues.length) +
+      option('camera','Camera & vibration') +
       option('guide', 'Controls') +
       option('sound', 'Sound & radio') +
       (onlineAvailable ? option('online', 'Multiplayer', onlineEnabled ? 'Online' : 'Solo', false,
         `aria-pressed="${onlineEnabled}"`) : '') +
-      option('reset', 'Reset position', padActive ? 'View' : 'R') +
+      option('reset', 'Reset position', hints.reset) +
       option('start', 'Restart run') +
       option('end', 'End run') +
       '</div>',
@@ -393,7 +431,7 @@ function home() {
   lostPad = false
   if (previousSetup) {
     choices.splice(0, 3, ...previousSetup)
-    previousSetup = featuredType = null
+    previousSetup = featuredType = assignment = null
   }
   $('home').hidden = false
   $('game').hidden = true
@@ -440,10 +478,18 @@ async function start() {
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
     engine?.dispose()
     engine = null
-    engine = await createSession($('world'), choices, event, featuredType)
+    engine = await createSession($('world'), choices, event, featuredType, press)
+    if (assignment !== undefined && assignment !== null) {
+      engine.park.spawn = engine.park.spots[issues[assignment][2]].spawn
+      engine.resetPosition(engine.park.spawn)
+    }
+    qualityUntil = lineStart = 0
+    printing = false
+    if (distance !== 1 || reduced) engine.setCameraOptions(distance,reduced)
     parkMap = createMap(engine.park, engine.state, mapArt)
     previousBest = best()
-    lastDrop = null
+    lastDrop = assignment != null ? engine.park.spots[issues[assignment][2]]
+      : featuredType ? engine.park.spots[featuredSpot(choices[1], featuredType)] : null
     $('home').hidden = true
     $('game').hidden = false
     drawTips()
@@ -452,7 +498,7 @@ async function start() {
     bankUntil = 0
     lastCombo = ''
     $('combo').innerHTML = ''
-    banner(names[1][choices[1]], 1.7)
+    banner(assignment != null ? issues[assignment][3] : names[1][choices[1]], assignment != null ? 4 : 1.7)
     updateHUD()
     if (lostPad) {
       page = 'play'
@@ -471,8 +517,112 @@ async function start() {
     )
   }
 }
-let photoKey
+let photoKey, bonusVolume = false, lastIssue, unlockOrigin
+function publish(canvas) {
+  const [r,i] = choices
+  press.publish(i, printIssue(canvas,i,names[0][r],names[1][i]))
+}
+function printLine() {
+  printing = false
+  const film = engine.film
+  const rank = f => (f.p.trick ? 4 : 0) + (f.p.mode === 'air' ? 2 : 0) +
+    Math.min(1,f.p.clearance) - Math.abs(f.p.trickProgress-.5)
+  let best = film.frames.length-1
+  for (const [i,f] of film.frames.entries()) {
+    if (f.p.time >= lineStart-1.4 && rank(f)>rank(film.frames[best])) best=i
+  }
+  film.enter()
+  try { publish(film.show(best,2)) } finally { film.leave() }
+  banner(choices[1]<6 && press.foldout ? 'The Foldout unlocked!' : 'Cover printed · '+issues[choices[1]][0], 3)
+}
 const handlers = {
+  volume: () => { bonusVolume = !bonusVolume; lastIssue = undefined; handlers.press() },
+  press: () => {
+    if (modal === 'featureGate' || (modal === 'unlocks' && unlockOrigin)) {
+      bonusVolume = false
+      lastIssue = undefined
+    }
+    modal = 'press'
+    show(bonusVolume?'Bonus issues':'Cover shots',rack(press,bonusVolume),false,'After Hours   /   '+press.covers.filter(Boolean).length+' of '+issues.length+' in print')
+    const cards = [...dialog.querySelectorAll('.rack button')]
+    const selected = cards.find(b => +b.dataset.idx === lastIssue) ||
+      cards.find(b => !press.covers[+b.dataset.idx] && !press.locked(1,+b.dataset.idx)) || cards[0]
+    selected.focus({preventScroll:true})
+    if (padActive || selected.matches(':focus-visible')) selected.scrollIntoView({block:'nearest'})
+  },
+  issue: i => {
+    lastIssue = i
+    modal = 'issue'
+    show(issues[i][0], briefing(press,i,page==='home'),false,'Issue '+String(i+1).padStart(2,'0')+'   /   '+names[1][i])
+    if (padActive) dialog.querySelector('.briefing button').focus()
+  },
+  saveIssue: i => {
+    const link = document.createElement('a')
+    link.download = 'Hard-Flip-'+String(i+1).padStart(2,'0')+(press.covers[i].startsWith('data:image/png')?'.png':'.webp')
+    link.href = press.covers[i]
+    link.click()
+  },
+  unlocks: (row, button) => {
+    if (modal !== 'reveal') unlockOrigin = modal === 'picker' ? {row, value:button.dataset.value} : null
+    modal = 'unlocks'
+    show('Darkroom',
+      stat('Luz',press.luz?'Unlocked':'The night shift')+
+      '<p>'+(press.shifts[0]?'✓ ':'')+'Bellwood High · Bank a grind inside a secret room.</p>'+
+      '<p>'+(press.shifts[1]?'✓ ':'')+'Freight 88 · Ollie through a secret room window.</p>'+
+      stat('Echo',press.echo?'Unlocked':press.negatives.filter(Boolean).length+' / 6 negatives')+
+      '<p>Collect the glowing film strip in each issue’s hidden room, then develop the set here.</p>'+
+      (press.negatives.every(Boolean)&&!press.echo?option('develop','Develop negatives','★ Echo',true):'')+
+      stat('The Foldout',press.foldout?'Unlocked':'Print issues 01–06')+
+      '<p>Pick a cover for directions and a shortcut to its assignment.</p>'+option('press','All issues'),true,'After Hours / Unlocks')
+  },
+  develop: () => {
+    press.develop()
+    if (!press.echo) return
+    modal = 'reveal'
+    show('Echo','<div class="briefing"><img class="developed" src="'+portraits['./maps/rider4.webp']+'" alt="Echo"><div>'+
+      '<h3>Silver Ghost / Afterimage</h3><p>The same face is hiding in all six shots. It’s Ellis Vega, the night photographer who skated every line before the crew arrived.</p>'+
+      '<p>Echo is now in your skater lineup. Fill the special meter to leave a sequence of frozen silhouettes.</p>'+
+      option('unlocks','Darkroom','✓ Unlocked',true)+'</div></div>',false,'Film developed   /   06 of 06')
+  },
+  assignment: i => {
+    previousSetup = choices.slice()
+    choices[1] = assignment = i
+    choices[2] = 1
+    start()
+  },
+  camera: () => {
+    modal = 'camera'
+    show('Ride settings','<div class="options">'+
+      option('distance','Camera distance',Math.round(distance*100)+'%')+
+      option('motion','Reduced motion',reduced?'On':'Off')+
+      option('rumble','Controller vibration',vibration?'On':'Off')+
+      option('close','Back')+'</div>',true,'Camera & vibration')
+  },
+  distance: () => { distance = distance >= 1.5 ? .75 : distance + .25; save('distance',distance); tune('distance') },
+  motion: () => { reduced=!reduced; save('reduced',reduced); tune('motion') },
+  rumble: () => { vibration=!vibration; save('vibration',vibration); tune('rumble') },
+  marker: () => {
+    if (!choices[2]) return
+    const ok = engine.setMarker()
+    banner(ok ? (touchMode && !padActive ? 'Marker set' : 'Marker set · '+(padActive?'L3':'T')+' to retry') : 'Set marker while rolling',1.8)
+    if (page==='pause') resume()
+  },
+  film: () => {
+    disconnect()
+    clearKeys()
+    audio.stop()
+    hide()
+    page='film'
+    const back = (doubles) => {
+      if (doubles) {
+        bankUntil = qualityUntil = 0
+        lastCombo = ''
+        banner('Doubles · Match a trick',2)
+      }
+      resume()
+    }
+    photoKey=engine.openFilmer(engine,back,choices[2],press.covers[choices[1]] ? publish : null)
+  },
   photo: () => {
     disconnect()
     clearKeys()
@@ -485,11 +635,18 @@ const handlers = {
     // A browser history jump to #features can replace the preview directly.
     if (modal === 'sound') radio.stop()
     modal = 'features'
-    show('Pick a feature', featureGallery(names[1]), false, `Free skate · ${highlights.length} features`)
+    show('Pick a feature', featureGallery(names[1],press), false, `Free skate · ${highlights.length} features`)
     loadFeatureSheets()
   },
   dropIn: (i) => {
     const [type, park] = highlights[i]
+    if (press.locked(1,park)) {
+      modal = 'featureGate'
+      show(issues[park][0], '<div data-feature="'+i+'">'+briefing(press,park,false)+'</div>', false,
+        'Issue 10   /   ' + names[1][park])
+      dialog.querySelector('[data-action="press"]').focus({preventScroll:true})
+      return
+    }
     featuredType = type
     previousSetup = choices.slice()
     choices[1] = park
@@ -499,6 +656,7 @@ const handlers = {
   choose: picker,
   change: (i, b) => change(i, +b.dataset.step),
   set: (i, b) => {
+    if (press.locked(i,+b.dataset.value)) return handlers.unlocks(i,b)
     change(i, +b.dataset.value - choices[i])
     close()
   },
@@ -524,16 +682,19 @@ const handlers = {
   travel: (i) => {
     const destination = engine.park.spots[i]
     if (choices[2] === 1) lastDrop = destination
+    engine.state.marker = null
     reset(destination.spawn)
     banner(destination.name, 1.1)
     updateHUD()
     resume()
   },
+  retryMarker: () => { if (page==='play' && engine.state.marker) handlers.retry() },
   retry: () => {
-    if (!lastDrop) return
+    const marker = engine.state.marker
+    if (!lastDrop && !marker) return
     clearKeys()
-    reset(lastDrop.spawn)
-    banner(lastDrop.name, 1.1)
+    reset(marker || lastDrop.spawn)
+    banner(marker ? 'Session marker' : lastDrop.name, 1.1)
     updateHUD()
     if (page === 'pause') resume()
   },
@@ -577,6 +738,11 @@ const handlers = {
     else await document.documentElement.requestFullscreen()
   },
 }
+function tune(action) {
+  engine.setCameraOptions(distance,reduced)
+  handlers.camera()
+  dialog.querySelector('[data-action="'+action+'"]').focus()
+}
 function syncSound(action) {
   audio.configure(soundOn)
   radio.configure(musicOn, station)
@@ -611,10 +777,12 @@ let bankUntil = 0,
   lastCombo = ''
 function banner(text, t) {
   bannerUntil = engine.state.time + t
+  $('banner').classList.toggle('long',text.length > 19)
   $('banner').textContent = text
 }
 function reset(target) {
-  engine.resetPosition(target)
+  qualityUntil = 0
+  engine.resetPosition(target || (assignment!=null ? engine.park.spawn : undefined))
   bankUntil = 0
   lastCombo = ''
   banner('Back on deck', 0.8)
@@ -624,6 +792,28 @@ function trickList(list) {
 }
 function event(name, detail) {
   const s = engine.state
+  const i = choices[1]
+  if (name === 'land' && detail.quality) {
+    qualityUntil = s.time+.88
+    $('quality').textContent = detail.quality
+    if (vibration && padActive && actuator?.playEffect) {
+      try {
+        actuator.playEffect('dual-rumble',{duration:detail.quality==='Bolts'?60:175,
+          strongMagnitude:Math.min(1,detail.impact*.8),weakMagnitude:detail.quality === 'Bolts' ? .2 : .7})?.catch(()=>{})
+      } catch {}
+    }
+  }
+  if (name==='trick' && s.tricks.length===1 && !printing) lineStart=s.time
+  if (name==='bank') {
+    engine.film.bank()
+    if (!press.covers[i] && earnsIssue(i,engine.park,s)) printing = true
+  }
+  if (name==='negative') {
+    press.collect(i)
+    banner(press.negatives.every(Boolean)?'Develop your film in Darkroom':'Negative found · '+press.negatives.filter(Boolean).length+' / 6',2)
+    audio.effect('pickup',{},s)
+  }
+  if (name==='doubles') banner('Doubles +750',1.8)
   if (name !== 'bail' || !detail.airborne)
     audio.effect(name === 'fallImpact' ? 'bail' : name, detail, s)
   if (name === 'bank' || name === 'bail') {
@@ -664,6 +854,13 @@ function event(name, detail) {
     }
   }
   if (name === 'ready') banner('Special ready!', 1.2)
+  if ((i===3 && name==='bank' && [...s.grindRails].some(r=>engine.park.props.indoorRails.has(r))) ||
+      (i===4 && name==='glass')) {
+    if (!press.shifts[i-3]) {
+      press.shift(i)
+      banner(press.luz?'Luz unlocked!':'Night shift · 1 / 2',2.6)
+    }
+  }
 }
 let coachInput = ''
 function updateCoach(s) {
@@ -709,6 +906,8 @@ function updateHUD() {
     s.special >= 1 ? (padActive ? 'RB' : touchMode ? '★' : 'U') + ' · ' + specials[choices[0]] : 'Special'
   if ($('specialText').textContent !== specialLabel) $('specialText').textContent = specialLabel
   $('banner').hidden = s.time > bannerUntil
+  $('quality').hidden = s.time >= qualityUntil || s.mode==='bail'
+  $('markerRetry').hidden = !touchMode || padActive || !s.marker
   const stars = $('stars').querySelector('b')
   if (stars.textContent !== s.stars + ' / 25') stars.textContent = s.stars + ' / 25'
   const active = s.combo > 0
@@ -740,8 +939,9 @@ window.addEventListener('pointerdown', (e) => {
   }
 })
 function navigate(code) {
-  const vertical = dialog.open && dialog.querySelector('.locations') && innerWidth > 700
-  const stride = vertical && ['ArrowUp', 'ArrowDown'].includes(code) ? 3 : 1
+  const grid = dialog.open && dialog.querySelector('.cards,.rack,.options:has([data-action=resume])')
+  const stride = grid && ['ArrowUp', 'ArrowDown'].includes(code)
+    ? getComputedStyle(grid).gridTemplateColumns.split(' ').length : 1
   const delta = ['ArrowUp', 'ArrowLeft'].includes(code) ? -stride : stride
   if (dialog.open) {
     if (code === 'Escape') {
@@ -786,10 +986,17 @@ window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.altKey || e.metaKey || code === 'Tab') return
   usePad(false)
   audio.unlock()
+  if (page === 'film') {
+    e.preventDefault()
+    if (!e.repeat || code.startsWith('Arrow')) photoKey(code)
+    return
+  }
   if (page === 'photo') {
     if (!e.repeat) photoKey(code)
     return
   }
+  if (code === 'KeyQ' && !e.repeat && (page==='play'||modal==='pause')) return handlers.marker()
+  if (code === 'KeyF' && !e.repeat && (page==='play'||modal==='pause')) return handlers.film()
   if (code === 'KeyC' && !e.repeat && (page === 'play' || modal === 'pause')) return handlers.photo()
   if (code === 'KeyM' && !e.repeat) return handlers.map()
   if (modal === 'map' && code === 'KeyE' && !e.repeat) return parkMap.layer()
@@ -852,10 +1059,9 @@ function usePad(active) {
     if (page === 'home' && !dialog.open) focusSetup()
   }
   if (modal === 'pause') {
-    const hints = active ? ['Menu', 'L3', 'R3', '', 'View'] : ['Esc', touchMode ? '' : 'T', 'M', 'C', 'R']
-    for (const [i, action] of ['resume', 'retry', 'map', 'photo', 'reset'].entries()) {
+    for (const [action, label] of Object.entries(pauseHints())) {
       const hint = dialog.querySelector('[data-action="' + action + '"] small')
-      if (hint) hint.textContent = hints[i]
+      if (hint) hint.textContent = label
     }
   }
   drawTips()
@@ -864,9 +1070,10 @@ function usePad(active) {
 const readPad = createGamepadReader()
 let lostPad = false
 function pollPad() {
-  const { pressed, held, lost, lostInput, connected, status } = readPad(
+  const { pressed, held, horizontal, lost, lostInput, connected, status, actuator:device } = readPad(
     navigator, page === 'play', document.hasFocus() && !document.hidden,
   )
+  actuator = device
   if ($('controllerStatus').textContent !== status) {
     $('controllerStatus').textContent = status
     if ($('padHelpStatus')) $('padHelpStatus').textContent = status
@@ -878,6 +1085,7 @@ function pollPad() {
     usePad(false)
     if (page === 'play' || modal === 'pause') pauseMenu()
   }
+  if (page === 'film') photoKey.hold(padActive && !pressed.length ? horizontal : 0)
   if (!pressed.length || page === 'loading') return held
   usePad(true)
   if (lostPad) dialog.querySelector('.padLost')?.remove()
@@ -886,7 +1094,9 @@ function pollPad() {
   // Handle a single menu transition per sample. During a run the simulation
   // receives every simultaneous direction and trick from the held set.
   const code = pressed.includes('Escape') ? 'Escape' : pressed[0]
-  if (page === 'photo') photoKey(code)
+  if (page === 'photo' || page === 'film') photoKey(code, true)
+  else if (code==='KeyQ' && page==='home' && !dialog.open) handlers.press()
+  else if (code==='KeyQ' && (page==='play'||modal==='pause')) handlers.marker()
   else if (code === 'KeyM') handlers.map()
   else if (code === 'KeyT' && (page === 'play' || modal === 'pause')) handlers.retry()
   else if (code === 'KeyR' && modal === 'pause') handlers.reset()
@@ -920,6 +1130,7 @@ function frame(t) {
   taps.clear()
   engine.state.overtime = seconds <= 0
   engine.update(Math.min(dt, 0.25), input)
+  if (printing) printLine()
   if (onlineAvailable) publishPose()
   audio.roll(engine.state)
   if (choices[2] === 0) seconds -= dt

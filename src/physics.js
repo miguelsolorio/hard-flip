@@ -14,16 +14,16 @@ const angle = (a) => atan2(sin(a), cos(a))
 const gravity = 21
 const flip = ['Kickflip', 'Heelflip', 'Pop Shove-It', 'Hardflip', 'Varial Flip']
 const grab = ['Indy', 'Nosegrab', 'Tailgrab', 'Melon', 'Method']
-const specials = ['Laser Flip', 'Rocket Air', 'Impossible']
+const specials = ['Laser Flip', 'Rocket Air', 'Impossible', 'Clock Out', 'Afterimage']
 
 export function createGame(park, skater, camera, skaterIndex = 0, onEvent = () => {}) {
   const { spawn, bounds, heightAt, rails } = park
   const { root } = skater
   const obstacles = createObstacles(park)
-  const topSpeed = [13.5, 15, 12.8][skaterIndex]
-  const popBonus = [0.25, 0.75, 0][skaterIndex]
-  const trickSpeed = [1.07, 1, 1.2][skaterIndex]
-  const balanceDifficulty = [0.92, 1, 0.76][skaterIndex]
+  const topSpeed = [13.5, 15, 12.8, 13.1, 14.4][skaterIndex]
+  const popBonus = [0.25, 0.75, 0, 0.66, 0.31][skaterIndex]
+  const trickSpeed = [1.07, 1, 1.2, 1.05, 1.14][skaterIndex]
+  const balanceDifficulty = [0.92, 1, 0.76, 0.82, 0.98][skaterIndex]
   const shadow = boardShadow()
   park.scene.add(root, shadow)
   const state = {
@@ -54,18 +54,53 @@ export function createGame(park, skater, camera, skaterIndex = 0, onEvent = () =
     speed: 0,
     vy: 0,
     mode: 'ride',
+    marker: null,
+    landingQuality: '',
     trick: '',
   }
   const s = state
+  const parkActions = { add, bail, jump, resetPosition, onEvent }
+  let cameraScale = 1, reducedMotion = false, anticipation = 0, cameraReach = 1
+  let wallRide, wallCooldown, leavingWall, darkslide, wantDarkslide, vaultLaunch
+  let wallLensX = 0, wallLensZ = 0
+  const transfers = new Set(park.walls?.map(w => w.transfer).filter(Boolean))
+  // Long straight building faces and murals share a side-on ride surface.
+  const walls = [...(park.walls || []), ...(park.solids || []).filter((w) => w.h >= 2.6 && max(w.w, w.d) >= 5)]
+
+  // Save an approach, never a score, inventory, pending input or active trick.
+  function setMarker() {
+    if (s.mode !== 'ride' || s.carryLine) return false
+    s.marker = { x: s.x, z: s.z, yaw: s.yaw, speed: s.speed }
+    return true
+  }
+
+  function retryMarker() {
+    if (!s.marker) return false
+    resetPosition(s.marker)
+    return true
+  }
+
+  function setCameraOptions(distance = 1, reduced = false) {
+    cameraScale = Number.isFinite(distance) ? clamp(distance, 0.75, 1.5) : 1
+    reducedMotion = !!reduced
+    if (reducedMotion) anticipation = 0
+    drawCamera(0)
+  }
   const loopOrigin = park.features?.find((f) => f.type === 'loop')?.origin
+  // Resolve connected endpoints in the construction pose. Joint membership
+  // stays fixed as a moving assembly translates through the park.
   const endpoints = new Map()
-  const endKey = (r, n) => [r['x' + n], r['y' + n], r['z' + n]].map((v) => Math.round(v * 100)).join(',')
-  for (const r of rails)
+  const joints = new Map()
+  for (const r of rails) {
+    const ends = []
+    joints.set(r, ends)
     for (const n of [1, 2]) {
-      const key = endKey(r, n)
+      const key = [r['x' + n], r['y' + n], r['z' + n]].map((v) => Math.round(v * 100)).join(',')
       if (!endpoints.has(key)) endpoints.set(key, [])
-      endpoints.get(key).push({ r, n })
+      ends[n] = endpoints.get(key)
+      ends[n].push({ r, n })
     }
+  }
   const gaps = {
     mega: [6.5, 4.4, 'Mega Gap', 750],
     rooftop: [2.1, 9.5, 'Roof Transfer', 450],
@@ -146,9 +181,15 @@ export function createGame(park, skater, camera, skaterIndex = 0, onEvent = () =
   }
 
   function resetPosition(target = spawn) {
+    park.resetRide?.()
     epoch++
     clearCombo()
-    loop = gap = null
+    loop = gap = wallRide = null
+    wallCooldown = darkslide = anticipation = 0
+    cameraReach = 1
+    wallLensX = wallLensZ = 0
+    s.carryLine = false
+    s.landingQuality = ''
     s.x = target.x
     s.z = target.z
     s.room = null
@@ -156,7 +197,7 @@ export function createGame(park, skater, camera, skaterIndex = 0, onEvent = () =
     s.y = heightAt(s.x, s.z)
     s.yaw = target.yaw || 0
     s.mode = 'ride'
-    s.speed = 6.5
+    s.speed = target.speed ?? 6.5
     s.vy = s.charge = s.balance = 0
     s.trick = ''
     vert = rail = queued = null
@@ -205,7 +246,8 @@ export function createGame(park, skater, camera, skaterIndex = 0, onEvent = () =
     s.landed += s.tricks.length
     const ready = s.special >= 1
     if (!specialUsed) s.special = min(1, s.special + min(0.6, s.combo / 5200))
-    const here = landingSpot ?? spotAt(s.x, s.z)
+    // A floor transfer lands in the next district. Credit its takeoff spot.
+    const here = park.goalSpot?.(s) ?? landingSpot ?? spotAt(s.x, s.z)
     if (!s.cleared.has(here) && park.spots?.[here].meetsGoal(s)) {
       s.cleared.add(here)
       s.score += 1000
@@ -228,6 +270,9 @@ export function createGame(park, skater, camera, skaterIndex = 0, onEvent = () =
   }
 
   function bail(reason) {
+    wallRide = null
+    s.carryLine = false
+    s.landingQuality = ''
     const drop = max(0, s.y - heightAt(s.x, s.z))
     falling = drop > 0.02
     // A rail catch may have interrupted a previous drop.
@@ -337,7 +382,12 @@ export function createGame(park, skater, camera, skaterIndex = 0, onEvent = () =
 
   function jump(v, intentional = true, side = 0, wall, ramp = false) {
     dismount = side
-    if (s.mode === 'grind') railDelay = 0.24
+    if (s.mode === 'grind') {
+      railDelay = 0.24
+      // Even the lowest rail needs enough hang time to turn grip side up.
+      if (s.trick === 'Darkslide') v = max(v, 4.1)
+    }
+    s.landingQuality = ''
     gap = null
     const dir = cos(s.yaw) > 0 ? 1 : -1
     for (const { type, x, z } of gapFeatures) {
@@ -366,7 +416,8 @@ export function createGame(park, skater, camera, skaterIndex = 0, onEvent = () =
     if (wall?.distance != null) {
       // Let a long flat pop land on the rising face instead of sailing
       // through a low rim. Short jumps keep their full forward velocity.
-      const energy = max(v * v * 0.4, v * v - 2 * gravity * (wall.height * 0.5 - s.y))
+      const localY = s.y - (park.deckHeight?.(s.z) ?? 0)
+      const energy = max(v * v * 0.4, v * v - 2 * gravity * (wall.height * 0.5 - localY))
       airSpeed = min(s.speed, wall.distance * 0.85 * gravity / (v + Math.sqrt(energy)))
       returnWall = true
     } else if (wall) v = wallAir(wall, v)
@@ -391,6 +442,7 @@ export function createGame(park, skater, camera, skaterIndex = 0, onEvent = () =
       if (grabbing || trickLength - trickTime < 0.16) queued = { type, variant }
       return
     }
+    vaultLaunch = isSpecial && skaterIndex === 3 && s.mode === 'ride'
     if (s.mode !== 'air') jump((isSpecial ? 10.8 : 8.55) + popBonus + 1.9 * s.charge)
     if (isSpecial) {
       s.special = 0
@@ -417,12 +469,12 @@ export function createGame(park, skater, camera, skaterIndex = 0, onEvent = () =
     s.trick = name
     s.balance = velocity = age = 0
     onEvent(mode, {})
-    add(name, mode === 'grind' ? 200 : 90)
+    add(name, name === 'Darkslide' ? 550 : mode === 'grind' ? 200 : 90)
   }
 
   function balance(dt) {
     balanceTime += dt
-    const difficulty = balanceDifficulty * (1 + balanceTime * 0.18)
+    const difficulty = balanceDifficulty * (1 + balanceTime * 0.18) * (s.trick === 'Darkslide' ? 1.27 : 1)
     const drift = 0.83 * sin(2.3 * balanceTime + 0.4) + 0.42 * cos(4.3 * balanceTime)
     const correction = rail && selectionSteer ? 0 : steer
     velocity += dt * (difficulty * (s.balance * 2.7 + drift) + correction * 5.7 - velocity * 2.65)
@@ -447,6 +499,7 @@ export function createGame(park, skater, camera, skaterIndex = 0, onEvent = () =
         s.z > max(r.z1, r.z2) + reach
       )
         continue
+      if (transfers.has(r) && !s.tricks.includes('Wallie')) continue
       const dx = r.x2 - r.x1,
         dz = r.z2 - r.z1,
         length = Math.hypot(dx, dz)
@@ -499,9 +552,9 @@ export function createGame(park, skater, camera, skaterIndex = 0, onEvent = () =
     // Allow the first direction just after a neutral catch. Replace the
     // entry award, keeping elapsed grind points and a single multiplier.
     const diagonal = push && steer && (s.trick === 'Nosegrind' || s.trick === grinds[direction])
-    if (age <= 0.32 && direction && (s.trick === '50-50' || diagonal)) {
+    if (age <= 0.32 && s.trick !== 'Darkslide' && (wantDarkslide || (direction && (s.trick === '50-50' || diagonal)))) {
       s.tricks.pop()
-      s.base += trickValue(grindChoice, 200) - trickValue(s.trick, 200)
+      s.base += trickValue(grindChoice, wantDarkslide ? 550 : 200) - trickValue(s.trick, 200)
       s.trick = grindChoice
       s.tricks.push(s.trick)
       selectionSteer = steer
@@ -517,7 +570,7 @@ export function createGame(park, skater, camera, skaterIndex = 0, onEvent = () =
     s.y = r.y1 + t * (r.y2 - r.y1)
     if (t !== rail.t) {
       const sign = Math.sign(rate)
-      const joint = endpoints.get(endKey(r, sign > 0 ? 2 : 1))
+      const joint = joints.get(r)?.[sign > 0 ? 2 : 1]
       for (const link of joint || []) {
         if (link.r === r) continue
         const next = link.r,
@@ -541,9 +594,16 @@ export function createGame(park, skater, camera, skaterIndex = 0, onEvent = () =
 
   function land() {
     const unfinished = s.trick && trickTime / trickLength < 0.72
-    const sideways = abs(spin - round(spin / PI) * PI) > 1.19
+    // Compare the deck with the line of travel modulo a switch landing.
+    const error = abs(spin - round(spin / PI) * PI)
+    const sideways = error > 1.19
     if (unfinished) return bail('Unfinished trick')
     if (sideways) return bail('Landed sideways')
+    const catchTime = s.trick ? trickTime / trickLength : 1
+    const risk = max(error / 1.19, (1 - catchTime) / 0.28, airTricks ? flail * 0.78 : 0)
+    s.landingQuality = risk > 0.72 ? 'Saved it' : risk > 0.3 ? 'Sketchy' : 'Bolts'
+    s.speed *= risk > 0.72 ? 0.7 : risk > 0.3 ? 0.86 : 1
+    park.land?.(s, add)
     if (airTricks === 0 && spinCount === 0 && popScored) add('Ollie', 45)
     const clearedGap = gap && (gap.z - s.z) * gap.dir >= gap.half - 0.15 && abs(s.x - gap.x) <= gap.w + 0.8
     if (clearedGap) add(gap.name, gap.points)
@@ -559,7 +619,7 @@ export function createGame(park, skater, camera, skaterIndex = 0, onEvent = () =
     s.mode = 'ride'
     landingSpot = spotAt(s.x, s.z)
     bankDelay = 0.36
-    onEvent('land', { impact: landing })
+    onEvent('land', { impact: landing, quality: s.landingQuality })
     if (wantManual && s.speed > 1.5) balanceMode('manual', push ? 'Nose Manual' : 'Manual')
   }
 
@@ -611,12 +671,82 @@ export function createGame(park, skater, camera, skaterIndex = 0, onEvent = () =
     }
   }
 
+  // Lock only on an intentional, airborne, glancing approach. A normal
+  // collision or a jump straight into the wall still rebounds as before.
+  function tryWall(x, z) {
+    if (s.speed < 4 || s.y < heightAt(x, z) + 0.42 || s.vy < -5 || s.trick) return false
+    const fx = sin(s.yaw), fz = -cos(s.yaw)
+    for (const w of walls) {
+      const u = x - w.x, v = z - w.z
+      if (abs(u) > w.w / 2 + 0.88 || abs(v) > w.d / 2 + 0.88 || w.h < s.y + 0.46) continue
+      const east = abs(u) > w.w / 2
+      const nx = east ? Math.sign(u) : 0, nz = east ? 0 : Math.sign(v)
+      if (w.side && nx !== w.side) continue
+      const normal = nx * fx + nz * fz
+      const extent = (east ? w.d : w.w) / 2
+      const along = east ? v : u
+      if (normal > -0.035 || normal < -0.74 || abs(along) > extent - 0.4) continue
+      const center = east ? w.x : w.z
+      const face = w.face ?? (center + (east ? nx * w.w : nz * w.d) / 2)
+      const gap = ((east ? x : z) - face) * (nx || nz)
+      if (gap < 0 || gap > 0.87) continue
+      const dx = east ? 0 : Math.sign(fx), dz = east ? Math.sign(fz) : 0
+      const delta = angle(atan2(dx, -dz) - s.yaw)
+      finishSpin(delta)
+      wallRide = {
+        dx, dz, nx, nz, face, gap, surface: w,
+        side: nx * -dz + nz * dx,
+        distance: extent - along * (dx || dz),
+        ceiling: w.h - 0.25,
+      }
+      s.x = x
+      s.z = z
+      s.yaw += delta
+      s.speed = max(4, s.speed * Math.sqrt(1 - normal * normal))
+      s.vy = clamp(s.vy * 0.38 + 2.4, 2.1, 3.6)
+      s.mode = 'wallride'
+      s.trick = 'Wallride'
+      s.balance = age = 0
+      add(s.trick, 350)
+      return true
+    }
+    return false
+  }
+
+  function rideWall(dt) {
+    const { dx, dz, nx, nz, face, gap, ceiling } = wallRide
+    const travel = s.speed * dt
+    wallRide.distance -= travel
+    const blend = clamp(age / 0.14, 0, 1)
+    const separation = gap + (0.055 - gap) * blend * (2 - blend)
+    s.x = nx ? face + nx * separation : s.x + travel * dx
+    s.z = nz ? face + nz * separation : s.z + travel * dz
+    s.vy -= 9.8 * dt
+    if (s.y >= ceiling) s.vy = min(s.vy, 0)
+    s.y = min(ceiling, s.y + s.vy * dt)
+    const floor = heightAt(s.x, s.z)
+    if (wantRail && !pop && !action && age < 1 && wallRide.distance > 0.52 && s.y > floor + 0.54) return
+    // A wallie kicks the wheels away from the face and returns the rider
+    // to a parabolic jump. Give them time to catch the upper rail.
+    const kick = 5.1
+    s.yaw += angle(atan2(dx * s.speed + nx * kick, -dz * s.speed - nz * kick) - s.yaw)
+    s.speed = Math.hypot(s.speed, kick)
+    leavingWall = wallRide
+    wallRide = null
+    wallCooldown = 0.45
+    railDelay = 0.21
+    s.y = max(floor, s.y)
+    jump(5.75, false)
+    add('Wallie', 420)
+    if (action) tryTrick(action)
+  }
+
   // Preserve tangential momentum on a glancing hit. Head-on impacts
   // rebound, with the same compression and sound as a hard landing.
   function move(x, z, dt) {
     const rolling = s.mode === 'ride' && !wantRail
     const nextY = s.mode === 'air' || falling ? s.y + (s.vy - gravity * dt) * dt : s.y
-    const hit = obstacles.contact(s, x, z, rolling, rolling && push && !charging && s.speed > 9, nextY)
+    const hit = obstacles.contact(s, x, z, rolling, rolling && push && !charging && s.speed > 9, nextY, wallCooldown > 0.28 ? leavingWall.surface : null)
     if (hit?.hop) jump(7.2, false)
     else if (hit?.crown != null) {
       // A missed grind bounces off the bar. Keep the side motion gradual,
@@ -679,6 +809,8 @@ export function createGame(park, skater, camera, skaterIndex = 0, onEvent = () =
 
   function step(dt) {
     bumpDelay -= dt
+    wallCooldown = max(0, wallCooldown - dt)
+    darkslide = clamp(darkslide + (s.trick === 'Darkslide' ? dt : -dt) / 0.23, 0, 1)
     s.time += dt
     impactAge += dt
     age += dt
@@ -689,8 +821,13 @@ export function createGame(park, skater, camera, skaterIndex = 0, onEvent = () =
     grindZ = smooth(grindZ, 0, 19, dt)
     settle = min(1, settle + dt / (rail ? 0.19 : 0.36))
     revert = residual * (1 - settle * settle * (3 - 2 * settle))
+    if (park.act?.(s, dt, parkActions)) {
+      if (park.deckHeight && s.carryLine) pushCycle = 0
+      return
+    }
     if (loop || tryLoop()) return rideLoop(dt)
     if (s.mode === 'bail') return bailStep(dt)
+    if (wallRide) return rideWall(dt)
 
     if (s.mode === 'manual' && (!wantManual || s.speed < 1.5)) {
       s.mode = 'ride'
@@ -702,7 +839,7 @@ export function createGame(park, skater, camera, skaterIndex = 0, onEvent = () =
     }
     // The roll-away window lets a player catch a rail or a manual. A
     // fresh flatground takeoff banks the old line before scoring the next.
-    if (s.mode === 'ride' && s.combo && !linkPop) {
+    if (s.mode === 'ride' && s.combo && !linkPop && !s.carryLine) {
       const trick = action && (action !== 'special' || s.special >= 1)
       if ((pop && chargeHeld) || trick) {
         cashIn()
@@ -739,7 +876,7 @@ export function createGame(park, skater, camera, skaterIndex = 0, onEvent = () =
       s.speed = brake && !liningUp
         ? max(0, s.speed - 16.8 * dt)
         : smooth(s.speed, push ? topSpeed : 7.6, push ? 1.8 : s.speed > 7.6 ? 0.62 : 1.55, dt)
-      if (s.combo && (bankDelay -= dt) <= 0) cashIn()
+      if (s.combo && !s.carryLine && (bankDelay -= dt) <= 0) cashIn()
       if (charging || brake || !pushWeight(pitch)) pushCycle = 0
       else if ((push && !brake && impactAge > 0.28 && s.speed < topSpeed - 0.7) || pushCycle > 0) {
         pushCycle += dt * cadence(s.speed)
@@ -803,6 +940,7 @@ export function createGame(park, skater, camera, skaterIndex = 0, onEvent = () =
       s.speed = max(4, s.speed * 0.82)
       onEvent('bump', {})
     }
+    if (s.mode === 'air' && wantRail && !wallCooldown && !vert && tryWall(boundedX, boundedZ)) return
     move(boundedX, boundedZ, dt)
     let ground = heightAt(s.x, s.z)
     if (s.mode === 'air') {
@@ -902,7 +1040,10 @@ export function createGame(park, skater, camera, skaterIndex = 0, onEvent = () =
     for (const room of rooms) {
       const { x, z, w, d, walls, window } = room
       if (abs(s.x - x) > w / 2 + 1 || abs(s.z - z) > d / 2 + 1) continue
-      for (const wall of walls) block(wall)
+      for (const wall of walls) {
+        if (wall.part && (wallRide || wallCooldown > 0) && abs(s.x - x) >= w / 2) continue
+        block(wall)
+      }
       if (!window.broken && abs(s.x - x) < window.w / 2 && abs(s.z - window.z) < 0.35) {
         if (prevZ > window.z && s.z < prevZ && s.mode === 'air' && popScored && s.y < window.h) {
           window.broken = true
@@ -930,6 +1071,7 @@ export function createGame(park, skater, camera, skaterIndex = 0, onEvent = () =
   }
 
   function draw(dt) {
+    s.railContact = rail?.r
     // Sample the ground in the board's local frame, including banked approaches.
     const dx = sin(s.yaw),
       dz = -cos(s.yaw),
@@ -947,7 +1089,8 @@ export function createGame(park, skater, camera, skaterIndex = 0, onEvent = () =
     const ridePitch = rail ? Math.atan((rail.r.y2 - rail.r.y1) * rail.rate) : slope
     const jumpPitch = vert ? 0.81 * cos(airProgress * PI) : airPitch * max(0, 1 - age * 4) + 0.013 * s.vy
     pitch = smooth(pitch, falling ? 0 : air ? jumpPitch : ridePitch, air ? 12 : 24, dt)
-    bank = smooth(bank, air || falling || rail ? 0 : cross, 21, dt)
+    bank = smooth(bank, wallRide ? -wallRide.side * 1.48 : air || falling || rail ? 0 : cross, 21, dt)
+    if (wallRide) pitch = smooth(pitch, 0, 29, dt)
     if (loop) {
       const t = loop.t,
         u = t / (2 * PI)
@@ -957,8 +1100,16 @@ export function createGame(park, skater, camera, skaterIndex = 0, onEvent = () =
     root.rotation.set(pitch, -s.yaw - spin - revert, bank, 'YXZ')
     const clearance = max(0, s.y - h)
     // Delay the visible rise very briefly to load the tail on a quick tap.
-    const gather = air && popScored && age < 0.145 ? min(clearance, 0.23 * sin((PI * age) / 0.145)) : 0
-    root.position.set(s.x + grindX, s.y + grindLift - gather, s.z + grindZ)
+    let gather = air && popScored && age < 0.145 ? min(clearance, 0.23 * sin((PI * age) / 0.145)) : 0
+    // Luz plants the leading foot before springing off it. Delay the visual
+    // rise over the planted foot without moving the collision trajectory.
+    const vault = vaultLaunch && s.trick === 'Clock Out' && age < 0.26
+    if (vault) {
+      const t = clamp((age - 0.11) / 0.15, 0, 1)
+      gather = max(0, clearance - 0.18 * age / 0.11) * (1 - t * t * (3 - 2 * t))
+    }
+    const deckLift = 0.2 * sin(PI * darkslide)
+    root.position.set(s.x + grindX, s.y + grindLift + deckLift - gather, s.z + grindZ)
     shadow.position.set(s.x, h + 0.024, s.z)
     shadow.rotation.set(slope, -s.yaw - revert, cross, 'YXZ')
     const contact = shadow.material.uniforms
@@ -966,7 +1117,7 @@ export function createGame(park, skater, camera, skaterIndex = 0, onEvent = () =
     contact.manual.value = s.mode === 'manual' ? (s.trick === 'Nose Manual' ? -1 : 1) : 0
     const step = footPlant(pushCycle, s.speed)
     contact.plant.value.set(0.29, step.z, s.mode === 'ride' ? step.weight * pushWeight(slope) : 0)
-    shadow.visible = !loop && s.mode !== 'bail'
+    shadow.visible = !loop && !wallRide && s.mode !== 'bail'
     pose = {
       time: s.time,
       mode: s.mode,
@@ -981,9 +1132,11 @@ export function createGame(park, skater, camera, skaterIndex = 0, onEvent = () =
       airTime: age,
       launchSpeed,
       popped: popScored,
-      clearance: air && s.vy < 0 ? max(0, s.y - obstacles.landingHeight(s, h)) : clearance,
+      clearance: air && s.vy < 0 ? max(0, s.y - obstacles.landingHeight(s, h)) : clearance - (vault ? gather : 0),
       spinning: air && !dismount ? steer : 0,
       slope: air ? 0 : slope,
+      landingQuality: s.landingQuality,
+      darkslide,
       impactAge,
       impact,
       landing,
@@ -995,25 +1148,61 @@ export function createGame(park, skater, camera, skaterIndex = 0, onEvent = () =
       bailProgress: s.mode === 'bail' ? slideTime / recoveryDuration() : 0,
     }
     skater.update(dt, pose)
+    drawCamera(dt)
+  }
 
+  function drawCamera(dt) {
+    const air = s.mode === 'air'
+    const dx = sin(s.yaw), dz = -cos(s.yaw)
+    // A boneless begins with a planted foot. Frame the actual rider,
+    // not the faster ballistic proxy, until the foot leaves the pavement.
+    const subjectY = vaultLaunch && s.trick === 'Clock Out' ? root.position.y : s.y
+    const clearance = max(0, subjectY - heightAt(s.x, s.z))
     if (loop) {
       // Side tracking keeps the full inversion visible without the chase camera
       // crossing through the track as the rider passes over the top.
-      const back = 9 + clamp(1 - camera.aspect, 0, 0.6) * 6
+      const back = (9 + clamp(1 - camera.aspect, 0, 0.6) * 6) * max(1, cameraScale)
       camera.position.set(s.x - loop.dir * back, 4 + s.y * 0.47, loop.z - 2)
       camera.lookAt(s.x, 1.15 + s.y * 0.82, s.z)
       return
     }
     // Follow travel independently of the board's spin. Orbit along the lip on vert.
     cameraYaw += angle(s.yaw - cameraYaw) * (1 - Math.exp(-dt * (vert ? 6.5 : 9.6)))
-    cameraY = smooth(cameraY, air ? s.y - min(0.48, clearance * 0.21) : s.y, 12, dt)
+    cameraY = smooth(cameraY, air ? subjectY - min(0.48, clearance * 0.21) : subjectY, 12, dt)
     const portrait = clamp(1 - camera.aspect, 0, 0.6)
-    const distance = 3.31 + s.speed * 0.051 + 1.31 * portrait
-    const cx = s.x - sin(cameraYaw) * distance
-    const cz = s.z + cos(cameraYaw) * distance
+    // Anticipate a drop from the approaching lip. During flight pitch toward
+    // the landing, then ease back once all four wheels have touched down.
+    const lead = clamp(s.speed * 0.43, 2, 7)
+    const ahead = heightAt(s.x + dx * lead, s.z + dz * lead)
+    // Follow the uphill bank far enough to see the next landing.
+    const climb = park.deckHeight ? clamp((park.deckHeight(s.z + dz * 6) - park.deckHeight(s.z)) * .2, 0, .85) : 0
+    const drop = clamp((s.y - ahead - 0.8) / 3.4, 0, 1)
+    const pull = reducedMotion ? 0 : max(drop, air ? clamp((launchSpeed - 10) / 6, 0, 1) : 0)
+    anticipation = smooth(anticipation, pull, pull > anticipation ? 6.4 : 3.8, dt)
+    const range = (3.31 + (reducedMotion ? 0.41 : s.speed * 0.051) + 1.31 * portrait + 1.18 * anticipation + climb) * cameraScale
+    // Lead over the outside shoulder. Follow the wall tangent through
+    // the wallie so the lens never crosses the mural during the transfer.
+    const lensFace = wallRide ?? (wallCooldown > 0 ? leavingWall : null)
+    const lensX = lensFace?.nx ?? 0
+    const lensZ = lensFace?.nz ?? 0
+    wallLensX = smooth(wallLensX, 1.33 * lensX, 11, dt)
+    wallLensZ = smooth(wallLensZ, 1.33 * lensZ, 11, dt)
+    let offsetX = -sin(cameraYaw) * range + wallLensX
+    let offsetZ = cos(cameraYaw) * range + wallLensZ
+    if (lensFace) {
+      const distance = lensX ? (s.x - lensFace.face) * lensX : (s.z - lensFace.face) * lensZ
+      const correction = max(0, 0.54 - distance - lensX * offsetX - lensZ * offsetZ)
+      offsetX += correction * lensX
+      offsetZ += correction * lensZ
+    }
+    const room = max(1.72 / range, obstacles.cameraLimit(s, offsetX, offsetZ))
+    cameraReach = min(room, smooth(cameraReach, room, 5.5, dt))
+    const cx = s.x + offsetX * cameraReach
+    const cz = s.z + offsetZ * cameraReach
     const outside = min(cx - bounds.minX, bounds.maxX - cx, cz - bounds.minZ, bounds.maxZ - cz)
     const desired = max(
-      1.77 + 0.76 * portrait + 0.036 * s.speed - 0.16 * s.charge - 0.119 * landing,
+      1.77 + 0.76 * portrait + 0.86 * anticipation +
+        (reducedMotion ? 0.29 : 0.036 * s.speed - 0.16 * s.charge - 0.119 * landing),
       heightAt(clamp(cx, bounds.minX, bounds.maxX), clamp(cz, bounds.minZ, bounds.maxZ)) + 1.75 - cameraY,
       3.75 - cameraY - clamp(outside, 0, 2),
     )
@@ -1030,13 +1219,15 @@ export function createGame(park, skater, camera, skaterIndex = 0, onEvent = () =
     }
     camera.position.set(cx, cameraY + cameraHeight, cz)
     park.props?.cutaway(s, camera.position)
-    const targetY = cameraY * 0.26 + s.y * 0.74
+    const banked = clamp((abs(bank) - 0.96) / 0.52, 0, 1)
+    const targetY = cameraY * 0.26 + subjectY * 0.74 - 0.39 * banked
     camera.lookAt(
       s.x + sin(cameraYaw) * 2.04,
-      targetY + 1.027 - 0.136 * s.charge,
+      targetY + 1.027 + climb - (reducedMotion ? 0 : 0.136 * s.charge + 0.47 * anticipation),
       s.z - cos(cameraYaw) * 2.04,
     )
-    const fov = 57.5 + 0.52 * s.speed + portrait * 21
+    if (!reducedMotion && s.mode === 'ride') camera.rotateZ(-turn * 0.031 * min(1, s.speed / 9))
+    const fov = (reducedMotion ? 62 : 57.5 + 0.52 * s.speed) + portrait * 21
     if (abs(camera.fov - fov) > 0.01) {
       camera.fov = dt ? smooth(camera.fov, fov, 5, dt) : fov
       camera.updateProjectionMatrix()
@@ -1055,11 +1246,14 @@ export function createGame(park, skater, camera, skaterIndex = 0, onEvent = () =
     if (!keys.has('KeyI')) manualLocked = false
     wantManual = keys.has('KeyI') && !manualLocked
     wantRail = keys.has('KeyL')
+    wantDarkslide = wantRail && keys.has('KeyJ') && (s.mode !== 'grind' || age <= 0.32)
+    if (wantDarkslide) grindChoice = 'Darkslide'
     liningUp = wantRail && s.mode === 'ride' && (steer || brake) && findRail(true)
     grabHeld = keys.has('KeyK')
     charging = keys.has('Space')
     pop = !charging && previous.has('Space')
     action = pressed('KeyU') ? 'special' : pressed('KeyJ') ? 'flip' : pressed('KeyK') ? 'grab' : ''
+    if (action === 'flip' && wantDarkslide && (rail || findRail(true))) action = ''
     previous = new Set(keys)
     dt = clamp(dt, 0, 0.25)
     const steps = max(1, Math.ceil(dt * 120))
@@ -1103,5 +1297,5 @@ export function createGame(park, skater, camera, skaterIndex = 0, onEvent = () =
     shadow.geometry.dispose()
   }
   resetPosition()
-  return { update, state, resetPosition, cancelCharge, localPose, dispose }
+  return { update, state, shadow, resetPosition, setMarker, retryMarker, setCameraOptions, cancelCharge, localPose, dispose }
 }

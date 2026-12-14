@@ -2,7 +2,7 @@
 // map and menus. The Xbox logo button is reserved for the system.
 const buttons = [
   'Space', 'KeyK', 'KeyJ', 'KeyL', // A, B, X, Y
-  'KeyI', 'KeyU', 'KeyH', '',      // LB, RB, LT, RT
+  'KeyI', 'KeyU', 'KeyH', 'KeyQ',      // LB, RB, LT, RT
   'KeyR', 'Escape', 'KeyT', 'KeyM', // View, Menu, LS, RS
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
 ]
@@ -72,6 +72,9 @@ export function createGamepadReader() {
     const status = connected ? (/xbox/i.test(id) ? 'Xbox connected' : 'Controller connected')
       : !pads ? 'Controller access unavailable'
       : unsupported ? 'Unsupported controller layout' : 'Press a controller button'
-    return { held, pressed, lost, lostInput, connected, status }
+    // Menu input stays separate from held gameplay buttons, which must
+    // remain blocked until release when a dialog closes.
+    const horizontal = focused && slot ? Number(slot.down.has('ArrowRight')) - Number(slot.down.has('ArrowLeft')) : 0
+    return { held, pressed, horizontal, lost, lostInput, connected, status, actuator: pads?.[active]?.vibrationActuator }
   }
 }

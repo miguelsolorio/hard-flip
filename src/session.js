@@ -1,3 +1,7 @@
+import { featuredSpot } from './gallery.js'
+import { createFilmer, openFilmer } from './filmer.js'
+import { contactAt, createNegative, createSpray } from './contact.js'
+import { audio } from './sound.js'
 import { createFinish } from './finish.js'
 import { loadMaps } from './lighting.js'
 import { puddles } from './surfaces.js'
@@ -10,7 +14,7 @@ import { createPark } from './parks.js'
 import { createStarGuide } from './starGuide.js'
 import { createBonuses } from './bonuses.js'
 let renderer
-export async function createSession(canvas, [player, location], event, featuredType) {
+export async function createSession(canvas, [player, location], event, featuredType, press) {
   if (!renderer) {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
     renderer.shadowMap.enabled = true
@@ -20,10 +24,10 @@ export async function createSession(canvas, [player, location], event, featuredT
   renderer.toneMappingExposure = 1.04
   const pool = createRiderPool()
   const [maps, model] = await Promise.all([loadMaps(location), pool.acquire(player, true)])
-  const park = createPark(location, maps)
-  if (featuredType) park.spawn = park.spots.find((spot) => spot.type === featuredType).spawn
+  const park = createPark(location, maps, press?.covers)
+  if (featuredType) park.spawn = park.spots[featuredSpot(location, featuredType)].spawn
   const wet = location === 2 ? puddles(renderer, park) : null
-  const finish = createFinish(renderer, location)
+  const finish = createFinish(renderer, park.lightPreset)
   const skater = createSkater(player, model)
   const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.08, 490)
   // Measure sustained frame time after shader warmup. The UI always stays full resolution.
@@ -78,6 +82,16 @@ export async function createSession(canvas, [player, location], event, featuredT
   const lens = camera.clone()
   const skull = model?.scene.getObjectByName('head') ?? skater.rig.head
   const game = createGame(park, skater, camera, player, event)
+  const spray = location === 2 ? createSpray(park.scene) : null
+  const negative = location < 6 && !press?.negatives[location] ? createNegative(park,location,event) : null
+  const film = createFilmer({
+    park, game, camera, skater, player, pool, renderer, shadow:game.shadow, event,
+    draw(cam,still) {
+      wet?.render(cam)
+      if (finish) finish.render(park.scene,cam,still ? 0 : tier)
+      else renderer.render(park.scene,cam)
+    },
+  })
   const peers = import.meta.env?.MODE === 'standalone' ? null : createPeers(park, camera, skater.root, pool, software)
   const bonus = createBonuses(park, location, game.state, event)
   const guide = createStarGuide(camera, game.state)
@@ -94,13 +108,18 @@ export async function createSession(canvas, [player, location], event, featuredT
   return {
     park,
     state: game.state,
+    film, openFilmer,
+    setCameraOptions: game.setCameraOptions,
+    setMarker: game.setMarker,
     cancelCharge: game.cancelCharge,
     localPose: game.localPose,
     peerPose: peers?.peerPose,
     removePeer: peers?.removePeer,
     peerMarkers: peers?.peerMarkers ?? (() => []),
     resetPosition(target) {
+      film.stop()
       game.resetPosition(target)
+      film.record()
       // Present the destination with its new HUD. The first update after
       // closing the map only sets the clock origin, which can leave the old
       // camera on screen for several frames on slower GPUs.
@@ -118,7 +137,7 @@ export async function createSession(canvas, [player, location], event, featuredT
       }
       // Frame the posed head, even if the rider is crouching or mid-spin.
       const subject = portrait
-        ? skull.localToWorld(new THREE.Vector3(0, model ? [0.115, 0.123, 0.126][player] : 0, 0.038))
+        ? skull.localToWorld(new THREE.Vector3(0, model ? [0.115, 0.123, 0.126, 0.123, 0.126][player] : 0, 0.038))
         : skater.root.position.clone()
       subject.y += portrait ? (height - 50) * 0.006 : 0.88 + (height - 50) * 0.014
       const yaw = portrait ? angle : angle - game.state.yaw
@@ -144,8 +163,14 @@ export async function createSession(canvas, [player, location], event, featuredT
     },
     update(dt, keys) {
       adapt(dt)
+      if (location === 8) park.beat = audio.beat(dt)
       game.update(dt, keys)
+      game.state.surface = contactAt(park, location, game.state)
+      spray?.update(dt,game.state)
+      negative?.update(game.state)
+      film.follow(dt)
       park.update(dt, game.state)
+      film.record()
       peers?.update(performance.now(), tier)
       bonus.update(dt, camera)
       guide.update()
@@ -157,6 +182,9 @@ export async function createSession(canvas, [player, location], event, featuredT
       finish?.dispose()
       wet?.dispose()
       bonus.dispose()
+      spray?.dispose()
+      negative?.dispose()
+      film.dispose()
       game.dispose()
       peers?.dispose()
       skater.dispose()

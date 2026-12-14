@@ -7,4 +7,9 @@ export const locations = [
   { name: 'Bellwood High', detail: 'School · Long Beach, CA', light: 0 },
   { name: 'Freight 88', detail: 'Warehouse · Newark, NJ', light: 1 },
   { name: 'Mercer St.', detail: 'Streets · New York, NY', light: 1 },
+  { name: 'Pacific After Dark', detail: 'Pier · Santa Monica, CA', light: 2 },
+  { name: 'Last Train', detail: 'Freight · Painted Desert, AZ', light: 1 },
+  { name: 'Dead Air FM', detail: 'Turntables · Studio 88', light: 2 },
+  { name: 'The Foldout', detail: 'Secret · Hard Flip Press', light: 0 },
+  { name: 'Ion Spire', detail: 'High-rise · Neo Seoul', light: 2 },
 ]

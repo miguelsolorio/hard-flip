@@ -1,3 +1,4 @@
+import { coachwork } from './vehicles.js'
 import { Group, AdditiveBlending } from 'three'
 
 const ink = 0x1c2832, steel = 0x4d6871, yellow = 0xffb425, orange = 0xd95120
@@ -201,6 +202,7 @@ export function warehouse(kit) {
     solids.push({ x, z, w, d, h })
     registerHeight(x, z, w, d, 0, () => h)
   }
+  const { shell, wheel, finish } = coachwork(kit)
   function forklift(x, z, side) {
     const p = (u, y, v) => [x + u, y, z + v * side]
     const b = (u, y, v, ...args) => box(...p(u, y, v), ...args)
@@ -208,32 +210,64 @@ export function warehouse(kit) {
     solids.push({ x, z: z - 1.36 * side, w: 1.47, d: .66, h: 2.86 })
     registerHeight(x, z + .06 * side, 1.59, 1.95, 0, () => 2.53)
     rect(x, .008, z, 4.4, 6, 0x150b04, decal)
-    b(0, .51, 0, 1.47, .65, 2.8, ink)
-    b(0, .76, .17, 1.54, .5, 2.52, yellow)
-    b(0, 1.18, .98, 1.5, .36, .87, yellow)
-    b(0, 1.12, 0, .77, .23, .68, ink)
-    b(0, 1.45, .32, .77, .78, .19, ink)
-    b(0, 2.42, .06, 1.51, .13, 1.9, ink)
-    b(0, 2.48, .06, 1.59, .09, 1.95, yellow)
-    b(.45, 2.61, .79, .15, .19, .15, 0xff9b0c, light)
+    const body = (u, y, v) => p(-v * side, y, u)
+    shell(body, [[.16, -1.26, 1.24, .666, .226, -.4], [.46, -1.39, 1.435, .743, .25],
+      [.62, -1.39, 1.44, .757, .27], [.938, -1.37, 1.44, .766, .29, .26],
+      [1.014, -1.19, 1.403, .69, .276, 1.56]], i => i <= 2 ? ink : yellow)
+    shell(body, [[.966, .49, 1.434, .756, .26], [1.226, .476, 1.402, .738, .242, .313],
+      [1.36, .588, 1.27, .63, .236, 1.54]], yellow)
+    shell(body, [[1.019, -.394, .39, .388, .118], [1.206, -.334, .31, .35, .118, 1.08]], ink)
+    shell(body, [[1.11, .187, .454, .377, .114], [1.725, .272, .509, .346, .1],
+      [1.79, .311, .47, .307, .075, 1.44]], ink)
+    shell(body, [[2.354, -.882, .988, .765, .079], [2.465, -.915, 1.034, .79, .09],
+      [2.53, -.874, .981, .734, .107, 1.47]], i => i === 1 ? ink : yellow)
+    rod(p(.45, 2.53, .79), p(.45, 2.59, .79), .112, ink, solid, 10)
+    rod(p(.45, 2.59, .79), p(.45, 2.738, .79), .091, 0xff9b0c, light, 10, .067)
+    rod(p(.45, 2.738, .79), p(.45, 2.761, .79), .067, 0xffd172, light, 10, 0)
     b(0, .79, 1.443, .96, .24, .039, ink)
     panel(x, .79, z + side * 1.47, .91, .18, 0, white, hazard, tile(1, 1))
-    for (let j = 0; j < 4; j++) b(0, 1.09 + .06 * j, 1.426, .64, .03, .03, ink)
+    for (let j = 0; j < 4; j++) b(0, 1.09 + .06 * j, 1.432 - .011 * j, .64, .03, .036, ink)
     rod(p(0, 1.02, -.81), p(0, 1.54, -.55), .043, ink)
-    rod(p(-.23, 1.54, -.55), p(.23, 1.54, -.55), .043, ink)
+    const rim = a => p(.226 * Math.cos(a), 1.55 + .105 * Math.sin(a), -.55 - .2 * Math.sin(a))
+    for (let i = 0; i < 12; i++) {
+      const a = i * Math.PI / 6
+      rod(rim(a), rim(a + Math.PI / 6), .023, ink, solid, 5)
+      if (i % 4 === 0) rod(p(0, 1.54, -.55), rim(a), .022, steel, finish, 5)
+    }
+    for (const u of [.347, .459]) {
+      rod(p(u, 1.003, -.762), p(u, 1.44, -.69), .019, steel, finish)
+      rod(p(u, 1.44, -.69), p(u, 1.53, -.69), .04, ink)
+    }
+    // Strapped transverse cylinder, protective guard, tread step and mast rams.
+    const tank = u => p(u,1.584,1.078)
+    rod(tank(-.518),tank(.518),.225,0xc9ced0,finish,16)
+    for (const k of sides) {
+      rod(tank(k*.518),tank(k*.586),.225,0x9aa8b1,finish,16,.137)
+      rod(tank(k*.586),tank(k*.597),.137,steel,finish,16,0)
+      rod(tank(k*.302),tank(k*.365),.234,ink,solid,16)
+      b(k*.33,1.394,1.076,.064,.21,.465,ink)
+      b(k*.756,.57,0,.156,.092,.904,steel,finish)
+      for (let i=-3;i<=3;i++) b(k*.778,.621,i*.108,.104,.024,.033,ink)
+      b(k*.764,.785,.047,.037,.231,.726,ink)
+      panel(...p(k*.789,.787,.047),.65,.154,Math.PI/2,white,hazard,tile(1,1))
+      rod(p(k*.312,.41,-1.33),p(k*.312,1.7,-1.33),.085,yellow,finish,8)
+      rod(p(k*.312,1.7,-1.33),p(k*.312,2.762,-1.33),.049,0xc2c7ce,finish,8)
+      b(k*.59,2.264,-.912,.28,.162,.205,steel)
+      b(k*.59,2.267,-1.019,.228,.118,.019,0xffefc6,light)
+      rod(p(k*.68,1.22,.704),p(k*.68,1.901,.62),.031,steel,finish,6)
+      rod(p(k*.68,1.901,.62),p(k*.64,1.901,.77),.031,steel,finish,6)
+    }
     b(0, 2.77, -1.5, 1.47, .18, .15, steel)
     b(0, .47, -1.52, 1.45, .59, .16, ink)
     for (const s of sides) {
       b(.62 * s, 1.45, -1.5, .17, 2.7, .22, steel)
       b(.44 * s, 1.43, -1.51, .09, 2.47, .12, ink)
       b(.45 * s, .16, -2.13, .15, .08, 1.17, ink)
-      b(.53 * s, 1.22, 1.425, .17, .12, .04, 0xfb4323, light)
+      b(.47 * s, 1.17, 1.418, .17, .106, .038, 0xfb4323, light)
       for (const k of sides) {
-        b(.68 * s, 1.69, k * .79, .088, 1.42, .11, ink)
-        const axis = (a) => p(s * a, .38, k * .94)
-        rod(axis(.6), axis(.86), .38, 0x1c1918, solid, 12)
-        rod(axis(.86), axis(.87), .38, 0x292930, solid, 12, .21)
-        rod(axis(.87), axis(.9), .21, 0x869093, metal, 12, .02)
+        rod(p(.644 * s, .97, k * .91), p(.633 * s, 2.424, k * .74), .079, ink, solid, 8)
+        wheel(body, k * .946, s, .792, .378, ink, 0)
+        rect(x + s * .705, .014, z + k * .946, .83, 1.12, ink, decal)
       }
     }
     // The fork tips run into a loaded pallet, covering their full footprint.

@@ -32,7 +32,7 @@ export function lineFrame(index, i) {
   // The new routes run between buildings. Keep wide shoulders at x ±20
   // and stagger the approaches longitudinally between the cross streets.
   const [east, south, degrees] = index < 3 ? layouts[index][i] :
-    [0, i === 12 || i === 7 || i === 18 ? 0 : ((i * 7 + index) % 9) - 4, 0]
+    [0, index >= 6 && i % 5 === 2 || i === 12 || i === 7 || i === 18 ? 0 : ((i * 7 + index) % 9) - 4, 0]
   const x = (i % 5 - 2) * 50 + east
   const z = (Math.floor(i / 5) - 2) * 60 + south
   const angle = degrees * Math.PI / 180

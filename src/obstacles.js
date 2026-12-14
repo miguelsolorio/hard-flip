@@ -53,13 +53,14 @@ export function createObstacles(park) {
     return ground
   }
 
-  function contact(s, x, z, guide, canHop, nextY) {
+  function contact(s, x, z, guide, canHop, nextY, leavingWall) {
     const nearby = grid.get(key(cell(x), cell(z)))
     if (!nearby) return
     const vx = x - s.x, vz = z - s.z
     const travel = hypot(vx, vz)
     let best, hop = false
     for (const shape of nearby) {
+      if (shape === leavingWall) continue
       const { r, tx, tz, len } = shape
       let nx, nz, depth
       if (r) {
@@ -115,6 +116,12 @@ export function createObstacles(park) {
       } else {
         const { w, d, h } = shape
         if (s.y >= h - 0.012) continue
+        // The side box blocks entry from the street. Once on a curved
+        // fender or bumper the board can be below that box's nominal top.
+        if (shape.vehicle && s.y > 0 && abs(s.x - shape.x) <= w / 2 + .2 && abs(s.z - shape.z) <= d / 2 + .2) {
+          const surface = park.heightAt(s.x, s.z)
+          if (surface > 0 && s.y >= surface - .012) continue
+        }
         const u = x - shape.x, v = z - shape.z
         // The arched rail has diagonal braces. Their full footprint
         // only exists at floor level, well below a rider leaving the bar.
@@ -142,7 +149,7 @@ export function createObstacles(park) {
           nx = dx > dz ? sign(u) : 0
           nz = dx > dz ? 0 : sign(v)
           // Banks that meet the end at full height are rideable.
-          if (!shape.support && nz && park.heightAt(x, z - nz * (dz - 0.01)) >= h - 0.02) continue
+          if (!shape.vehicle && !shape.support && nz && park.heightAt(x, z - nz * (dz - 0.01)) >= h - 0.02) continue
         }
       }
       if (!best || best.guide || depth > best.depth) {
@@ -153,5 +160,24 @@ export function createObstacles(park) {
     }
     return best || (hop ? { hop } : undefined)
   }
-  return { contact, landingHeight }
+  // Sweep the chase boom from the rider outwards. Check only tall solids
+  // that can approach the lens. The room cutaway handles shed walls.
+  const blockers = (park.solids || []).filter(b => b.h > 1.5)
+  function cameraLimit(s, dx, dz) {
+    let limit = 1
+    const ix = 1 / (dx || 1e-9), iz = 1 / (dz || 1e-9)
+    for (const b of blockers) {
+      if (b.h < s.y + 1.22) continue
+      const u = b.x - s.x, v = b.z - s.z
+      const w = b.w * 0.5 + 0.25, d = b.d * 0.5 + 0.25
+      if (abs(u) > w + abs(dx) || abs(v) > d + abs(dz)) continue
+      const x0 = (u - w) * ix, x1 = (u + w) * ix
+      const z0 = (v - d) * iz, z1 = (v + d) * iz
+      const start = max(min(x0, x1), min(z0, z1))
+      if (start < 0 || start >= limit || start > min(max(x0, x1), max(z0, z1))) continue
+      if (s.y + 1.06 + start * 0.92 < b.h + 0.25) limit = start
+    }
+    return limit
+  }
+  return { contact, landingHeight, cameraLimit }
 }

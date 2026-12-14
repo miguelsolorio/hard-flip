@@ -7,6 +7,10 @@ import { createFinish } from '../src/finish.js'
 // Camera offsets for the spot photos. Look down the approach, turning sideways
 // for obstacles whose silhouette is easier to recognize from across the line.
 const views = {
+  pulse: [-7, 5, 7, 3], ferry: [8, 7, 4, 3], flux: [-7, 5, 1, 3], booster: [6, 6, 4, 3],
+  wheel: [-14, 8, 28, 6.1], surf: [11, 10, 17, 2], convoy: [-15, 12, 19, 3.2],
+  vinyl: [-9, 15, 21, .5], woofer: [10, 13, 16, 1], tear: [-10, 8, 22, 7],
+  arcade: [1, 3.1, 23, 2.6], boxcar: [1.5, 3, 24, 1.8],
   bleachers: [12, 7, 14, 1], court: [12, 10, 16, 1], hurdles: [11, 6, 17, 1],
   conveyor: [10, 7, 16, 1], pallets: [8, 6, 13, 1], girders: [10, 6, 17, 1.5],
   curb: [6, 5, 14, .5], subway: [8, 5, 15, 1], hydrants: [12, 5, 16, .5],
@@ -25,7 +29,7 @@ export async function renderMap(index) {
   renderer.shadowMap.type = T.PCFShadowMap
   renderer.toneMapping = T.NeutralToneMapping
   renderer.toneMappingExposure = 1.04
-  const finish = createFinish(renderer, index)
+  const finish = createFinish(renderer, park.deckHeight ? park.lightPreset : index)
   const wet = index === 2 ? puddles(renderer, park) : null
   const sheet = document.createElement('canvas')
   const width = 560, height = 280
@@ -35,12 +39,15 @@ export async function renderMap(index) {
   renderer.setSize(width, height)
   const lens = new T.PerspectiveCamera(48, width / height, 0.1, 490)
   park.spots.forEach(({ x, z, type, spawn }, i) => {
+    const base = park.deckHeight?.(z) ?? 0
+    if (['pulse','ferry','flux','booster'].includes(type)) z -= 14
     const cross = type === 'pipe' && park.features.some(f => f.x === x && f.z === z && f.angle)
     const [dx, y, dz, aim] = index >= 3 && (cross || type === 'loop') ? [18, 10, 13, 3] : cross ? [24, 11, 5, 1.5] : views[type] || [9, 10, 20, 1.5]
     park.update(0, { x, z })
-    const c = Math.cos(spawn.yaw), s = Math.sin(spawn.yaw)
-    lens.position.set(x + dx * c - dz * s, y, z + dx * s + dz * c)
-    lens.lookAt(x, aim, z)
+    const a = type === "convoy" ? 0 : spawn.yaw
+    const c = Math.cos(a), s = Math.sin(a)
+    lens.position.set(x + dx * c - dz * s, base + y, z + dx * s + dz * c)
+    lens.lookAt(x, base + aim, z)
     wet?.render(lens)
     if (finish) finish.render(park.scene, lens, 0)
     else renderer.render(park.scene, lens)
@@ -55,6 +62,11 @@ export async function renderMap(index) {
       [-6, 3.5, 12, -4, 4.6, -23],
       [-6, 4.7, 16, 1, 6.1, -12],
       [-7, 3.3, 11, 1, 5.7, -15],
+      [-13, 5.6, 31, 1, 6, 6],
+      [-9, 8, 14, 11, 3.4, -6],
+      [-10, 15, 23, 1, 3.1, -6],
+      [-10, 6.7, 22, 1, 6, -4],
+      [-3, 5.8, 129, 1, 9.5, 91],
     ][index - 3]
     park.update(0, { x, z })
     cover.position.set(x,y,z)
@@ -74,7 +86,7 @@ export async function renderMap(index) {
   // Gameplay moves the four local lamps to the rider's district. Repeat
   // their light in camera space across all districts for the aerial photo.
   const lights = T.ShaderChunk.lights_pars_begin
-  if (index === 2) {
+  if (park.lightPreset === 2) {
     T.ShaderChunk.lights_pars_begin = lights.replace(
       'vec3 lVector = pointLight.position - geometryPosition;',
       `vec3 lVector = pointLight.position - geometryPosition;
@@ -88,7 +100,7 @@ export async function renderMap(index) {
   }
   const { maxX, maxZ } = bounds
   const camera = new T.OrthographicCamera(-maxX, maxX, maxZ, -maxZ, 0.1, 80)
-  camera.position.set(0, 40, 0)
+  camera.position.set(0, park.deckHeight ? 75 : 40, 0)
   camera.up.set(0, 0, -1)
   camera.lookAt(0, 0, 0)
   sun.position.y = Math.max(sun.position.y, 38)

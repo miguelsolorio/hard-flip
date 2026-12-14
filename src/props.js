@@ -8,6 +8,11 @@ const locations = [
   [[25, 0, 'Detention'], [-75, -60, 'Band Room']],
   [[-25, 0, 'Night Shift'], [75, 60, 'Cold Storage']],
   [[25, 0, 'Record Shop'], [-75, 120, 'The Bodega']],
+  [[-25, 60, 'Prize Booth'], [75, -60, 'Lifeguard Shack']],
+  [[-25, 0, 'Mail Car'], [75, 60, 'Signal Box']],
+  [[25, 60, 'Tape Vault'], [-75, -60, 'Green Room']],
+  [[-25, 0, 'The Darkroom'], [75, 60, 'Cutting Room']],
+  [[-75, 120, 'Night Shift'], [75, 120, 'Blackout']],
 ]
 const sides = [-1, 1]
 const cream = 0xfff2cc
@@ -157,6 +162,19 @@ export function addProps(kit) {
     const color = '#' + accent.toString(16).padStart(6, '0')
     const neon = index === 2 ? 0x4affff : 0xffdb75
     const art = unlit(canvas(1024, 256, (g) => muralArt(g, index, room.name, color)))
+    const placard = kit.lit(canvas(768,128,g => {
+      g.fillStyle = '#142135'
+      g.fillRect(0,0,768,128)
+      g.fillStyle = color
+      g.fillRect(6,6,121,116)
+      g.fillStyle = '#fff8df'
+      g.textAlign = 'center'
+      g.font = 'bold 74px sans-serif'
+      g.fillText('0'+(i+1),65,90)
+      g.font = 'italic 900 82px sans-serif'
+      g.fillText(room.name.toUpperCase(),444,94,576)
+      for (const u of [151,742]) for (const v of [15,113]) g.fillRect(u,v,6,6)
+    }))
     const beam = (u, y, v, ...args) => box(x + u, y, z + v, ...args)
     const entry = z + d / 2
     const exit = z - d / 2
@@ -189,6 +207,15 @@ export function addProps(kit) {
         beam(0, 6.05, s * d / 2, opening, 1.1, 0.31, ink)
         beam(0, 6.15, s * d / 2, w, 0.32, 0.47, accent)
         beam(0, 5.56, s * d / 2, opening, 0.12, 0.48, neon, light)
+        beam(0,6.117,s*(d/2+.238),4.72,.812,.168,ink)
+        panel(x,6.117,z+s*(d/2+.333),4.56,.764,s<0?Math.PI:0,0xffffff,placard)
+        for (const k of sides) {
+          const u = k*(w/2-.389)
+          beam(u,4.62,s*(d/2+.166),.376,.817,.192,ink)
+          beam(u,4.62,s*(d/2+.279),.208,.687,.103,neon,light)
+          for (const h of [4.413,4.829]) beam(u,h,s*(d/2+.335),.346,.039,.046,ink)
+          for (let j=0;j<5;j++) beam(u,1.64+j*.115,s*(d/2+.172),.407,.057,.087,0x657079,metal)
+        }
       })
       if (s === -1) {
         const pane = group(end, () => {
@@ -210,6 +237,37 @@ export function addProps(kit) {
     }
     room.roof = group(scene, () => {
       beam(0, 6.7, 0, w + 0.64, 0.24, d + 0.6, ink)
+      // The barrel roof, raised seams and clerestory share the original
+      // cutaway group. Nothing projects into the shutter or wall-ride line.
+      const rise = i ? 1.034 : 1.478
+      const arch = (j,v,offset=0) => {
+        const t = j/6
+        return [x+t*(w/2+.26),6.805+rise*(1-t*t)+offset,z+v]
+      }
+      const length = d/2+.25
+      for (let j=-6;j<6;j++) {
+        poly([arch(j,length),arch(j+1,length),arch(j+1,-length),arch(j,-length)],0x778799,metal)
+        for (const k of sides) {
+          const v = k*length
+          const left = arch(j,v), right = arch(j+1,v)
+          poly([[left[0],6.795,left[2]],[right[0],6.795,right[2]],right,left],ink)
+          if (j>=-4 && j<4) {
+            const glass = (side,top) => {
+              const t = j+side
+              return [x+t*(w/2+.26)/6,top ? 6.65+rise*(1-(t/6)**2) : 6.926,z+v+k*.016]
+            }
+            poly([glass(.07,0),glass(.93,0),glass(.93,1),glass(.07,1)],index===2 ? 0xf4b36d : 0x548ba3,index===2 ? light : metal)
+          }
+        }
+        for (let n=-5;n<=5;n++) {
+          const v = length*n/5
+          const pt = (t,b,h=.034) => arch(j+t,v+b*(n===5?-1:1),h)
+          poly([pt(0,0),pt(1,0),pt(1,.085),pt(0,.085)],ink)
+          for (const b of [0,.085])
+            poly([pt(0,b,0),pt(1,b,0),pt(1,b),pt(0,b)],ink)
+        }
+      }
+      for (const k of sides) beam(k*(w/2+.217),6.78,0,.227,.196,d+.61,0xabbaaf,metal)
       for (let v = -9; v <= 9; v += 4.5) {
         beam(0, 6.38, v, w, 0.32, 0.24, ink)
         beam(0, 6.19, v, 5.3, 0.07, 0.19, cream, light)

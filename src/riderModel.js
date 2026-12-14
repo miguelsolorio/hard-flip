@@ -1,3 +1,4 @@
+import { baseRig, shiftGear, tailorLuz } from './riderAfterHours.js'
 import { addAccessories } from './riderAccessories.js'
 import { groom } from './riderHair.js'
 import { tuneMaterial } from './riderMaterial.js'
@@ -12,12 +13,18 @@ const sole = new T.Quaternion().setFromRotationMatrix(
   new T.Matrix4().makeBasis(vec(-1), vec(0, 0, 1), vec(0, 1, 0)),
 )
 
+function prepareMesh(mesh, index) {
+  if (index === 3) tailorLuz(mesh)
+  tuneMaterial(mesh.material, mesh, baseRig(index), index)
+  if (index < 3) addAccessories(mesh, index)
+}
+
 // The Blender rig has an ordinary parented rest pose for editing. In play the
 // solver supplies absolute joint frames, so drive each loaded bone in rider
 // space directly. A parent's length correction must not stretch its children.
 export function bindRider(scene, index, prepared = false, closeUp = true) {
   const mesh = scene.getObjectByProperty('isSkinnedMesh', true)
-  const { skeleton, material } = mesh
+  const { skeleton } = mesh
   const bind = {},
     restRotation = {},
     bones = {}
@@ -34,11 +41,9 @@ export function bindRider(scene, index, prepared = false, closeUp = true) {
   frames.add(...skeleton.bones)
   mesh.frustumCulled = false
   mesh.castShadow = mesh.receiveShadow = true
-  if (!prepared) {
-    tuneMaterial(material, mesh, index)
-    addAccessories(mesh, index)
-  }
-  if (closeUp) groom(mesh, index)
+  if (!prepared) prepareMesh(mesh, index)
+  if (closeUp && index !== 4) groom(mesh, baseRig(index))
+  const gear = index === 3 ? shiftGear(bones) : null
   const length = (a, b) => bind[a].distanceTo(bind[b])
   const armWidth = bind.armL.x
   const shoulderRise = bind.armL.y - bind.pelvis.y
@@ -150,7 +155,7 @@ export function bindRider(scene, index, prepared = false, closeUp = true) {
       const rotate = (amount) => new T.Quaternion().setFromAxisAngle(vec(0, 1), amount * Math.sin(turn))
       set('twist' + side, along, lower.clone().multiply(rotate(0.79)), radius.scale.y)
       lower.multiply(rotate(0.26))
-      const handScale = [0.8, 0.96, 0.84][index]
+      const handScale = [0.8, 0.96, 0.84][baseRig(index)]
       const joint = vec(0, length('hand' + side, 'grip' + side) * handScale, 0)
         .applyQuaternion(palm)
         .add(arm.hand.position)
@@ -159,7 +164,7 @@ export function bindRider(scene, index, prepared = false, closeUp = true) {
       set('grip' + side, joint, palm.multiply(bend), handScale)
     }
   }
-  return { scene, drive, braid }
+  return { scene, drive, braid, gear, closeUp }
 }
 
 async function loadTemplate(index) {
@@ -178,10 +183,7 @@ export function createRiderPool(load = loadTemplate) {
     const scene = await load(index)
     if (!scene) return null
     const mesh = scene.getObjectByProperty('isSkinnedMesh', true)
-    if (!disposed) {
-      tuneMaterial(mesh.material, mesh, index)
-      addAccessories(mesh, index)
-    }
+    if (!disposed) prepareMesh(mesh, index)
     scene.traverse((part) => {
       if (!part.isMesh) return
       shared.add(part.geometry)

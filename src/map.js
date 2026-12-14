@@ -127,6 +127,7 @@ const shortNames = {
 }
 
 export function createMap(park, state, { base, sheet }) {
+  const floorLabel = i => park.deckHeight ? 'F' + (5 - Math.floor(i / 5)) + ' · ' : ''
   const mini = document.getElementById('miniMap') || document.createElement('button')
   mini.id = 'miniMap'
   mini.dataset.action = 'map'
@@ -160,7 +161,7 @@ export function createMap(park, state, { base, sheet }) {
       current = here
       cleared = state.cleared.has(here)
       terrain.textContent = room ? 'Secret room' : park.spots[here].kind
-      location.textContent = room?.name || park.spots[here].name
+      location.textContent = room?.name || floorLabel(here) + park.spots[here].name
       challenge.textContent = (cleared ? '✓ ' : '') + park.spots[here].goal
       challenge.classList.toggle('cleared', cleared)
       mini.setAttribute(
@@ -190,7 +191,7 @@ export function createMap(park, state, { base, sheet }) {
     const preview = document.getElementById('mapPreview')
     preview.style.translate = -(i % 5) * 20 + '% ' + -Math.floor(i / 5) * 20 + '%'
     preview.alt = spot.kind + ' at ' + spot.name
-    document.getElementById('mapNumber').textContent = 'Spot ' + number(i)
+    document.getElementById('mapNumber').textContent = floorLabel(i) + 'Spot ' + number(i)
     document.getElementById('mapStatus').textContent =
       i === current ? 'You are here' : state.visited.has(i) ? 'Visited' : 'Unvisited'
     document.getElementById('mapName').textContent = spot.name
@@ -221,7 +222,7 @@ export function createMap(park, state, { base, sheet }) {
         const north = Math.abs(state.x - x) < 32 && Math.abs(state.z - z - 23) < 20
         const classes = [i === current && 'here', north && 'north', state.cleared.has(i) && 'cleared']
         return `<button data-action="spot" data-idx="${i}" tabindex="-1"
-          aria-label="${kind} · ${name}${i === current ? ', you are here' : ''}"
+          aria-label="${floorLabel(i)}${kind} · ${name}${i === current ? ', you are here' : ''}"
           class="mapSpot ${classes.filter(Boolean).join(' ')}"><span data-short="${shortNames[type] || kind}">${kind}</span></button>`
       })
       .join('')

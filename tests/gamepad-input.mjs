@@ -7,7 +7,7 @@ const browser = { getGamepads: () => [null, pad] }
 const read = (playing = true, focused = true) => poll(browser, playing, focused)
 assert.equal(read().status, 'Xbox connected')
 for (const [i, code] of [
-  'Space', 'KeyK', 'KeyJ', 'KeyL', 'KeyI', 'KeyU', 'KeyH', null,
+  'Space', 'KeyK', 'KeyJ', 'KeyL', 'KeyI', 'KeyU', 'KeyH', 'KeyQ',
   'KeyR', 'Escape', 'KeyT', 'KeyM', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
 ].entries()) {
   pad.buttons[i] = { pressed: true }

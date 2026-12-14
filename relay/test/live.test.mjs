@@ -55,7 +55,7 @@ function connect(t, park, rider = 0, site = origin) {
   return peer
 }
 
-test('health and allowlist restrict production to two website origins, six parks and three riders', async () => {
+test('health and allowlist restrict production to two website origins, eleven parks and five riders', async () => {
   const http = base.replace('ws:', 'http:')
   assert.deepEqual(await (await fetch(http + '/health')).json(), { ok: true })
   assert.equal((await fetch(http + '/v1/parks/0?rider=0')).status, 426)
@@ -64,8 +64,9 @@ test('health and allowlist restrict production to two website origins, six parks
     ['/v1/parks/0?rider=0', origin + '.invalid', 403],
     ['/v1/parks/0?rider=0', undefined, 403],
     ['/v2/parks/0?rider=0', origin, 404],
-    ['/v1/parks/6?rider=0', origin, 404],
-    ['/v1/parks/1?rider=3', origin, 400],
+    ['/v1/parks/11?rider=0', origin, 404],
+    ['/v1/parks/01?rider=0', origin, 404],
+    ['/v1/parks/1?rider=5', origin, 400],
     ['/v1/parks/1?rider=1&rider=2', origin, 400],
   ]) {
     const socket = new WebSocket(base + path, { origin: site })
@@ -73,6 +74,16 @@ test('health and allowlist restrict production to two website origins, six parks
     response.resume()
     assert.equal(response.statusCode, status)
   }
+})
+
+test('Ion Spire relays a rooftop pose between guests', async (t) => {
+  const a = connect(t, 10)
+  const b = connect(t, 10, 2)
+  await until(() => b.players.length === 2 && a.players.length === 2)
+  const roof = { ...packet, pose: { ...packet.pose, y: 48, z: -120 } }
+  b.socket.send(stringify(roof))
+  await until(() => a.poses.length === 1)
+  assert.deepEqual(a.poses, [{ ...roof, id: b.id }])
 })
 
 test('same park exchanges server-attributed poses, a second park stays isolated, heartbeat and disconnect work', async (t) => {
@@ -157,4 +168,20 @@ test('pose validator checks shape, finite bounded values, quaternions and approv
     assert.equal(parsePose(stringify({ ...packet, pose: { ...packet.pose, p } })), null)
   }
   assert.equal(parsePose(stringify(packet).replace('"speed":6', '"speed":1e309')), null)
+})
+
+test('extended poses in After Hours parks coexist with original packets', async (t) => {
+  const a = connect(t, 9, 4)
+  await until(() => a.id)
+  const b = connect(t, 9, 3)
+  await until(() => b.players.length === 2)
+  const p = { ...packet.pose.p, mode: 'grind', trick: 'Darkslide', darkslide: 1, landingQuality: 'Bolts' }
+  const frame = { ...packet, pose: { ...packet.pose, p } }
+  a.socket.send(stringify(frame))
+  await until(() => b.poses.length === 1)
+  assert.deepEqual(b.poses[0], { ...frame, id: a.id })
+  for (const invalid of [{darkslide: -1}, {darkslide: 1.1}, {landingQuality: 'bad'}, {darkslide: undefined}]) {
+    const pose = { ...frame.pose, p: { ...p, ...invalid } }
+    assert.equal(parsePose(stringify({ ...frame, pose })), null)
+  }
 })

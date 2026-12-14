@@ -9,7 +9,7 @@ const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
 try {
   await mkdir('src/maps', { recursive: true })
   const selected = process.argv.slice(2).map(Number)
-  for (const index of selected.length ? selected : [0, 1, 2, 3, 4, 5]) {
+  for (const index of selected.length ? selected : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
     const page = await browser.newPage()
     page.on('console', (m) => { if (m.type() === 'error') console.error(m.text()) })
     await page.goto(server.resolvedUrls.local[0])

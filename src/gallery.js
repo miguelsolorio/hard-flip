@@ -6,15 +6,31 @@ const images = import.meta.glob('./previews/*.jpg', { eager: true, query: '?url'
 export const highlights = [
   ['pipe', 0],
   ['loop', 2],
+  ['wheel', 6],
+  ['convoy', 7],
+  ['vinyl', 8],
+  ['tear', 9],
+  ['pulse', 10],
+  ['ferry', 10],
+  ['flux', 10],
+  ['booster', 10],
   ['bleachers', 3],
   ['conveyor', 4],
   ['subway', 5],
+  ['surf', 6],
+  ['boxcar', 7],
+  ['woofer', 8],
+  ['paper', 9],
   ['hurdles', 3],
   ['girders', 4],
   ['curb', 5],
+  ['arcade', 6],
+  ['fader', 8],
+  ['staple', 9],
   ['court', 3],
   ['pallets', 4],
   ['hydrants', 5],
+  ['cable', 8],
   ['rooftop', 1],
   ['snake', 0],
   ['rainbow', 2],
@@ -35,16 +51,23 @@ export const highlights = [
   ['wave', 1],
 ]
 
-export function featureGallery(names) {
+// Side A is the tonearm assignment. Side B is the first record in map order.
+export function featuredSpot(park, type) {
+  return park === 8 && type === 'vinyl' ? 12 : firstSpot(park, type)
+}
+
+export function featureGallery(names, press) {
   const cards = highlights.map(([type, park], i) => {
     const [title, hint] = guide[type]
-    const n = firstSpot(park, type)
+    const n = featuredSpot(park, type)
+    const gate = press.locked(1, park)
     const preview = park < 3 ? `<img src="${images['./previews/' + type + '.jpg']}" alt="">` :
       `<span class="featureCrop"><img data-sheet="${park}" alt=""
         style="translate:${-20*(n%5)}% ${-20*Math.floor(n/5)}%"></span>`
-    return `<button class="featureCard" data-action="dropIn" data-idx="${i}" title="${hint}">
+    return `<button class="featureCard${gate ? ' gated' : ''}" data-action="dropIn" data-idx="${i}" title="${gate || hint}">
       ${preview}
       <small>${names[park]}</small><strong>${title}</strong>
+      ${gate ? `<span class="featureLock">${gate}</span>` : ''}
     </button>`
   })
   return `<div class="featureGrid">${cards.join('')}</div>`

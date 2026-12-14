@@ -4,7 +4,7 @@ const models =
   typeof window === 'undefined'
     ? {}
     : import.meta.glob('./models/*.glb', { eager: true, query: '?url', import: 'default' })
-const riders = ['kai', 'nova', 'axel']
+const riders = ['kai', 'nova', 'axel', 'nova', 'axel']
 
 export function riderUrl(index) {
   return models[`./models/${riders[index]}.glb`]

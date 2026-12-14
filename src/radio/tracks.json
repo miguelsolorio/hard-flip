@@ -26,6 +26,24 @@
     "end": 134.62,
     "speed": 1
   },
+  "hip4": {
+    "title": "1984",
+    "artist": "Ketsa × The Conscious MC",
+    "source": "https://freemusicarchive.org/music/Ketsa/concrete-flowers/1984-by-ketsa-x-the-conscious-mc/",
+    "sha256": "ee1b31c9e427d444ce377004a7bda34a4afd08c335f2df592a04ecd893f002e1",
+    "start": 7.17,
+    "end": 88.15,
+    "speed": 1
+  },
+  "hip5": {
+    "title": "Lemme See Yo Hands",
+    "artist": "JMHBM (Beat Mekanik)",
+    "source": "https://freemusicarchive.org/music/beat-mekanik/single/lemme-see-yo-hands/",
+    "sha256": "47fc8355f0294592e7d58458ecfcd1173fd19666d9282ac5a419cf1908ff5e64",
+    "start": 17.29,
+    "end": 110.5,
+    "speed": 1
+  },
   "hip1": {
     "title": "Gotta Move On (Radio Edit)",
     "artist": "Creepzz",
@@ -35,6 +53,24 @@
     "end": 123,
     "speed": 1.04
   },
+  "hip6": {
+    "title": "Anthem",
+    "artist": "1000 Handz",
+    "source": "https://freemusicarchive.org/music/1000-handz/cc-by-free-to-use-melodic-rap-instrumentals/anthem-1/",
+    "sha256": "17dc41f550300b1ec0d4e007f0ea6d2a7fd67a3f48cc64a4f251b31507a660de",
+    "start": 0,
+    "end": 103,
+    "speed": 1
+  },
+  "hip7": {
+    "title": "Vibe and Bubble",
+    "artist": "Creepzz × Kosi Sia",
+    "source": "https://freemusicarchive.org/music/creepzz/single/creepzz-x-kosi-sia-vibe-and-bubble/",
+    "sha256": "8e0cc902a5998be61f9a0e67ec14df0209110da62f34e4cc006a025e8fb20df7",
+    "start": 11.78,
+    "end": 91.28,
+    "speed": 1
+  },
   "hip2": {
     "title": "Territorial",
     "artist": "JMHBM (Beat Mekanik)",
@@ -43,6 +79,34 @@
     "start": 13,
     "end": 103.5,
     "speed": 1
+  },
+  "hip10": {
+    "title": "No Time",
+    "artist": "Ketsa.uk × The Conscious MC",
+    "source": "https://freemusicarchive.org/music/Ketsa/concrete-flowers/no-time-by-ketsa-x-the-conscious-mc/",
+    "sha256": "88eb7378a5558b0413d00748887aa5342325cc342d6b72df09c809930d53b4ef",
+    "start": 47.52,
+    "end": 129.2,
+    "speed": 1
+  },
+  "hip9": {
+    "title": "Enough Said",
+    "artist": "JMHBM (Beat Mekanik)",
+    "source": "https://freemusicarchive.org/music/beat-mekanik/single/enough-said/",
+    "sha256": "2b5435517da57e1dad399465554ae1ea2c59feeac0723647249508a005f11e05",
+    "start": 19.25,
+    "end": 107.52,
+    "speed": 1.04
+  },
+  "hip8": {
+    "title": "Imma Love You",
+    "artist": "Rap Barbie",
+    "source": "https://freemusicarchive.org/music/rap-barbie/single/imma-love-you/",
+    "sha256": "0e63aaaed3e57381e8ce2530cd96339ea2573109a696880c54791defa953261d",
+    "start": 39.95,
+    "end": 137.5,
+    "speed": 1.045,
+    "producer": "Kimosabe Peary"
   },
   "hip3": {
     "title": "Working",

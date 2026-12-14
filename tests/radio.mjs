@@ -73,18 +73,22 @@ try {
   for (const i of [0, 1]) {
     if (i) await station(i).click()
     assert.equal(await station(i).getAttribute('aria-pressed'), 'true')
-    for (let track = 0; track < 3; track++) {
+    const playlist = Object.keys(tracks).filter((id) => id.startsWith(i ? 'hip' : 'punk'))
+    assert.ok(playlist.length >= (i ? 10 : 3), 'station lost tracks')
+    for (const [index, id] of playlist.entries()) {
       await playing(titles.size + 1)
       const title = await page.locator('#trackTitle').textContent()
-      const info = tracks[(i ? 'hip' : 'punk') + (track + 1)]
+      const info = tracks[id]
       assert.equal(title, info.title)
+      const duration = await page.evaluate(() => window.radio.players.find((p) => !p.paused).duration)
+      assert.ok(Math.abs(duration - (info.end - info.start) / info.speed) < 0.15, `${title} duration: ${duration}`)
       assert.equal(await page.locator('#trackArtist').textContent(), info.artist)
       assert.equal(await page.locator('#trackSource').getAttribute('href'), info.source)
       assert.ok(title.trim() && !titles.has(title), title)
       titles.add(title)
-      if (track === 0) await action('skip')
-      if (track === 1) {
-        // Let the browser fire a genuine ended event.
+      if (index === 0) await action('skip')
+      else {
+        // Let the browser fire a genuine ended event, including at wraparound.
         await page.evaluate(() => {
           const player = window.radio.players.find((p) => !p.paused)
           player.currentTime = player.duration - 0.35
@@ -92,8 +96,10 @@ try {
         await page.waitForFunction((old) => document.querySelector('#trackTitle').textContent !== old, title)
       }
     }
+    await playing(titles.size)
+    assert.equal(await page.locator('#trackTitle').textContent(), tracks[playlist[0]].title)
   }
-  assert.equal(await page.evaluate(() => window.radio.sources.size), 6)
+  assert.equal(await page.evaluate(() => window.radio.sources.size), Object.keys(tracks).length)
   await action('sfx')
   await playing()
   await action('music')

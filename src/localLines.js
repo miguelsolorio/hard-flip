@@ -1,3 +1,4 @@
+import { railSound } from './railSound.js'
 import { Vector3 } from 'three'
 
 // In narrow aisles the chase lens can pass behind a façade. Cut only the
@@ -51,10 +52,11 @@ export function createLocalLines(kit) {
       poly([paint(.9, 0), paint(1, 0), paint(1, 1), paint(.9, 1)], yellow, stripes)
     }
   }
-  function trim(x, z, w, d, h) {
+  function trim(x, z, w, d, h, surface = 'metal') {
     for (const s of sides) {
       const u = x + s * (w / 2 - .04)
       addRail([u, h + .055, z + d / 2], [u, h + .055, z - d / 2])
+      railSound.set(kit.rails.at(-1),surface)
     }
   }
   function bleachers(x, z) {
@@ -167,7 +169,7 @@ export function createLocalLines(kit) {
     for (const s of sides) for (let i = -1; i <= 1; i++) {
       const u = x + s * (3.5 + 1.7 * i), v = z + i * 10, h = .28 + .12 * (i + 1)
       platform(u, v, 2.6, 8.5, h, 0xb7b5aa, slab)
-      trim(u, v, 2.6, 8.5, h)
+      trim(u, v, 2.6, 8.5, h, 'concrete')
       for (const k of sides) {
         bank(u, v + k * 4.25, 2.6, h, 1, k)
         rect(u + 1.16 * k, h + .01, v, .27, 8.5, i === 0 ? yellow : accent, stripes)

@@ -11,8 +11,8 @@ export default {
     const url = new URL(request.url)
     if (request.method !== 'GET') return new Response(null, { status: 405 })
     if (url.pathname === '/health') return Response.json({ ok: true })
-    if (!/^\/v1\/parks\/[0-5]$/.test(url.pathname)) return new Response(null, { status: 404 })
-    if (!/^\?rider=[0-2]$/.test(url.search)) return new Response(null, { status: 400 })
+    if (!/^\/v1\/parks\/(?:[0-9]|10)$/.test(url.pathname)) return new Response(null, { status: 404 })
+    if (!/^\?rider=[0-4]$/.test(url.search)) return new Response(null, { status: 400 })
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return new Response(null, { status: 426 })
     const origin = request.headers.get('Origin')
     if (!origins.has(origin) && !(env.LOCAL === 'true' && loopback.test(origin))) {

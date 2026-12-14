@@ -98,7 +98,80 @@ const districts = [
       'pipe container wave snake fountain',
     ].map(row => row.split(' ')),
   },
+  {
+    names: [
+      'Sea Lion|Jet Stream|The Sandbar|Shipwreck|North Break',
+      'Riptide|Midway|Surf Gap|Wild Mouse|Ticket Row',
+      'Sea Legs|Game Over|Wonder Wheel|Sideshow|Carousel',
+      'Fairground|Kettle Corn|Electric Ave|Prize Counter|Foam Party',
+      'Bumper Cars|Blue Lagoon|Sunset Pier|Last Light|South Gate',
+    ],
+    plan: [
+      'bowl spine wave picnic ditch', 'snake pyramid surf loop stairs',
+      'cradle arcade wheel rainbow bowl', 'pump picnic deck stairs wave',
+      'car volcano container fountain pipe',
+    ].map(row => row.split(' ')),
+  },
+  {
+    names: [
+      'Canyon Rim|Track 02|Locomotive|Sandstorm|Dry Creek',
+      'Crossing|Overpass|Boxcar|Rolling Stock|Bank Run',
+      'Freight Co.|The Yard|Change Trains|Outrider|Dune',
+      'Badlands|Tunnel West|Pony Express|Sidewinder|Iron Horse',
+      'Long Haul|Summer Heat|Tail Lights|Engine House|Caboose',
+    ],
+    plan: [
+      'deck conveyor container wave pipe', 'ditch girders boxcar pallets bowl',
+      'pyramid container convoy mega cradle', 'spine rooftop boxcar snake stairs',
+      'pipe pump container rainbow volcano',
+    ].map(row => row.split(' ')),
+  },
+  {
+    names: [
+      'Level One|Treble|Cassette|Amplifier|Monitor',
+      'Feedback|Equalizer|Crossfader|Headphones|Midnight Club',
+      'Mute|Side B|Side A|Sub Bass|Reverb',
+      'Cue Point|Needle Drop|Patch Cable|Bass Boost|Dubplate',
+      'Radio Tower|Track 22|Master Out|Studio 88|Silent Disco',
+    ],
+    plan: [
+      'wave ditch pipe deck pyramid', 'bowl stairs fader cable pump',
+      'spine vinyl vinyl woofer loop', 'cradle woofer cable picnic volcano',
+      'pipe snake rainbow bowl wave',
+    ].map(row => row.split(' ')),
+  },
+  {
+    names: [
+      'On Press|Photocopy|Negative|Spine|Gallery',
+      'Paste Up|High Contrast|Back Page|Staples|Bleed',
+      'Issue One|Dog Ear|Centerfold|Perfect Bind|Insert',
+      'Wordmark|Newsprint|Crease|Contact Sheet|Fine Print',
+      'Pacific|Skyline|Neon Yard|Bellwood|Freight 88',
+    ],
+    plan: [
+      'deck car stairs spine wave', 'bleachers pyramid paper staple bowl',
+      'pump paper tear staple snake', 'curb pipe paper rooftop volcano',
+      'picnic mega loop court container',
+    ].map(row => row.split(' ')),
+  },
+  {
+    names: [
+      'Heliport|Sun Dogs|Solar Crown|Cloud Nine|Beacon',
+      'Overclock|Light Well|Afterburn|Daybreak|Firewire',
+      'Sky Lobby|Zero Point|Mag Line|Antenna|Voltage Drop',
+      'Dynamo|Cold Fusion|Sky Ferry|Crystal|Current',
+      'Black Ice|Reactor|Ignition|Side Chain|Substation',
+    ],
+    plan: [
+      'cradle stairs pipe spine bowl',
+      'wave volcano booster deck snake',
+      'bowl pump flux stairs pipe',
+      'deck cradle ferry wave volcano',
+      'snake stairs pulse bowl spine',
+    ].map(row => row.split(' ')),
+  },
 ]
+export const spirePlan = districts[10]
 export function firstSpot(location, type) {
   return districts[location].plan.flat().indexOf(type)
 }
@@ -143,6 +216,22 @@ const gapGoal = (gap) => ({ tricks, trickPositions }) => {
 // Keep each feature's hint, objective and scoring rule together. The opening
 // halfpipe teaches a three-move line instead of a wall trick.
 export const guide = {
+  pulse: ['Pulse pad', 'Roll straight over the cyan arrows to launch up a floor.', 'Land the pulse launch', landed('Pulse Launch')],
+  ferry: ['Sky lift', 'Ride onto the gold platform. It carries you upstairs.', 'Ride the sky lift', landed('Sky Lift')],
+  flux: ['Mag rail', 'Hold Grind on the pink rail all the way to the next floor.', 'Grind up a floor', landed('Mag Climb')],
+  booster: ['Roof boost', 'Ride the pink arrows and trick above the roof.', 'Land the roof boost', landed('Roof Boost')],
+  wheel: ['Ferris wheel', 'Board the gondola. Hold Grind from the roof to the beach.', 'Wheel to beach', landed('Pier to Beach')],
+  surf: ['Surf gap', 'Push north over the water.', 'Clear the surf', landed('Surf Transfer')],
+  arcade: ['Arcade', 'Grab between the cabinets.', 'Grab in the arcade', onTerrain(grab)],
+  convoy: ['Train transfer', 'Push across the striped ramp when the green car lines up.', 'Change trains', landed('Change Trains')],
+  boxcar: ['Boxcar', 'Grind inside the cargo car.', 'Grind a cargo rail', grind],
+  vinyl: ['Turntable', 'Grind the tonearm beside the label.', 'Grind the tonearm', grind],
+  woofer: ['Speaker', 'Grab as the cone throws you up.', 'Grab over the cone', onTerrain(grab)],
+  fader: ['Crossfader', 'Catch the slider as it passes.', 'Launch off the fader', landed('Crossfade')],
+  cable: ['Patch cable', 'Follow the glowing wire.', 'Grind the cable', grind],
+  paper: ['Paper folds', 'Flip along a crease.', 'Flip on paper', onTerrain(flip)],
+  staple: ['Staples', 'Grind a staple.', 'Grind a staple', grind],
+  tear: ['Cover jump', 'Push up the fold and burst through your cover.', 'Tear the cover', landed('Cover Story')],
   bleachers: ['Bleachers', 'Ride the bank onto a seat and hold Grind.', 'Grind a bleacher', grind],
   hurdles: ['Hurdles', 'Flip over the striped hurdles.', 'Flip on the track', onTerrain(flip)],
   court: ['Ball court', 'Grind a bench on either sideline.', 'Grind a bench', grind],
@@ -300,6 +389,7 @@ export function buildDistricts(kit, terrain, rails, fun, bar) {
           const feature = build(type)
           features.push(feature)
           spot.star = feature.star
+          if (feature.spawn) Object.assign(spawn, feature.spawn)
           // Loading bays belong on the flat side, opposite the bank.
           if (['container', 'rooftop', 'car'].includes(type)) spot.loadingSide = -side
           // Build connecting lines through the unused shoulders, leaving the

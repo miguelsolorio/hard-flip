@@ -4,7 +4,7 @@ import { radio } from './radio.js'
 import { rewardCue } from './rewards.js'
 
 let ctx, effects, backing, wheels, rumble, scrape, noise
-let bank, pending
+let bank, pending, grit, analyzer, bins, lastJoint, pulse = 0, bass = 0, beatAge = 0
 let sfx = true
 const musicLevel = 0.36
 
@@ -55,7 +55,12 @@ function unlock() {
     limiter.connect(ctx.destination)
     effects = gain(limiter, sfx ? 0.62 : 0)
     backing = gain(limiter, musicLevel)
-    radio.connect(ctx, backing)
+    analyzer = ctx.createAnalyser()
+    analyzer.fftSize = 1024
+    analyzer.smoothingTimeConstant = .35
+    bins = new Uint8Array(analyzer.frequencyBinCount)
+    analyzer.connect(backing)
+    radio.connect(ctx, analyzer)
     loadClips().catch((err) => console.warn('Could not decode skate sounds', err))
     noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate)
     const buffer = noise.getChannelData(0)
@@ -64,7 +69,8 @@ function unlock() {
     rumble = filter(wheels, 'bandpass', 290, 1.5)
     hiss(rumble).start()
     scrape = gain(effects, 0)
-    hiss(filter(scrape, 'bandpass', 3400, 3)).start()
+    grit = filter(scrape, 'bandpass', 3400, 3)
+    hiss(grit).start()
   }
   if (ctx.state === 'suspended') ctx.resume().catch(() => {})
   radio.sync()
@@ -119,6 +125,15 @@ function effect(name, detail, state) {
       clip('pop', .51, 0, .96 + Math.random() * .1)
       break
     case 'land':
+      if (detail?.quality === 'Saved it') {
+        noiseHit(effects,t,920,.48,.8)
+        clip('land', .31, .14, .72)
+      } else if (detail?.quality === 'Sketchy') {
+        clip('land', .32, .085, .79)
+        noiseHit(effects,t+.03,2300,.16,.32)
+      } else if (detail?.quality === 'Bolts') tone(effects,t,'triangle',295,.072,.18,100)
+      clip('land',.54,0,detail?.quality==='Bolts'?1.11:.92)
+      break
     case 'bump':
       clip('land', name === 'bump' ? .36 : .54, 0, .92 + Math.random() * .14)
       break
@@ -174,10 +189,40 @@ function stop() {
   radio.stop()
   if (ctx) for (const node of [wheels, scrape]) node.gain.setTargetAtTime(0, ctx.currentTime, 0.025)
 }
-function roll({ mode, speed, time }) {
+// Bass onsets pull a free-running beat forward. Keep the deck moving and
+// its timing lights readable with music switched off or autoplay blocked.
+function beat(dt) {
+  pulse += dt * 1.88
+  beatAge += dt
+  if (analyzer) {
+    analyzer.getByteFrequencyData(bins)
+    const energy = (bins[1]+bins[2]+bins[3])/3
+    if (energy > 96 && energy > bass+16 && beatAge>.31) {
+      pulse = Math.ceil(pulse)
+      beatAge=0
+    }
+    bass += (energy-bass)*.27
+  }
+  return pulse
+}
+function roll({ mode, speed, time, surface, x, z }) {
   if (!ctx || !sfx) return
   const rolling = mode === 'ride' || mode === 'manual' || mode === 'loop'
-  rumble.frequency.setTargetAtTime(145 + speed * 21, ctx.currentTime, 0.07)
+  const wood = surface === 'wood', steel = surface === 'steel'
+  const joint = Math.floor(x / 2.8) + '/' + Math.floor(z / (wood ? .64 : steel ? .28 : 3.7))
+  if (rolling && speed>1 && joint !== lastJoint) {
+    const t = ctx.currentTime
+    if (wood) tone(effects,t,'triangle',215,.088,.13,87)
+    else if (steel) tone(effects,t,'sine',810,.04,.042,540)
+    else if (surface!=='water' && surface!=='sand') {
+      noiseHit(effects,t,1520,.031,.18)
+      noiseHit(effects,t+.4/speed,1340,.023,.14)
+    }
+  }
+  lastJoint = joint
+  const hz = wood ? 110 : steel ? 470 : surface==='water' ? 960 : surface==='sand' ? 2100 : 145
+  rumble.frequency.setTargetAtTime(hz + speed * 21, ctx.currentTime, .07)
+  grit.frequency.setTargetAtTime(surface==='marble'?1600:surface==='concrete'?680:3400,ctx.currentTime,.03)
   wheels.gain.setTargetAtTime(
     rolling ? speed * (0.009 + 0.003 * Math.sin(time * 40)) : 0,
     ctx.currentTime,
@@ -193,4 +238,4 @@ function configure(soundOn) {
   sfx = soundOn
   if (ctx) effects.gain.setTargetAtTime(sfx ? 0.62 : 0, ctx.currentTime, 0.01)
 }
-export const audio = { unlock, configure, stop, roll, effect }
+export const audio = { beat, unlock, configure, stop, roll, effect }
