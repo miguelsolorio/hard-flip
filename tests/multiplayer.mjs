@@ -101,6 +101,9 @@ try {
     assert.equal(typeof first.landingQuality, 'string')
   }
   console.log('Two-way poses across modes, third player isolated')
+  // On a slow startup the observer can coast past the guest before the
+  // first brake input. Reset with the brake held to frame the same drop-in.
+  await a.keyboard.press('r')
   // Release steering in the rider's own browser on a simulation frame.
   // Waiting for the observing browser to acknowledge each input can send a
   // rider up and over the wall on CPU WebGL before the brake arrives.
@@ -161,8 +164,9 @@ try {
   await shot(a,'paused-map')
   await a.keyboard.press('Escape')
   await waitCount(b,2)
+  const beforeReset = await a.evaluate(()=>window.framesSent.at(-1).pose.epoch)
   await a.keyboard.press('r')
-  await b.waitForFunction(()=>window.received.some(m=>m.pose?.epoch>1))
+  await b.waitForFunction(epoch=>window.received.some(m=>m.pose?.epoch>epoch),beforeReset)
   await b.keyboard.press('c')
   await waitCount(a,1)
   await b.keyboard.press('c')
