@@ -1,6 +1,6 @@
 import { ionCity } from './ionCity.js'
 import { buildSpire, deckHeight, dressSpire } from './ionSpire.js'
-import { afterParks, afterLines } from './afterParks.js'
+import { afterPark, afterLines } from './afterParks.js'
 import { addWalls } from './walls.js'
 import { school } from './school.js'
 import { warehouse } from './warehouse.js'
@@ -13,6 +13,7 @@ import { createFlow } from './flow.js'
 import { createTerrain, createTransitions } from './terrain.js'
 import { buildDistricts } from './districts.js'
 import { addLandmarks } from './landmarks.js'
+import { windArt } from './windArt.js'
 import { addNeighborhood } from './neighborhood.js'
 import { addPromenade } from './promenade.js'
 import { createPedestrians } from './pedestrians.js'
@@ -66,7 +67,7 @@ const flatUV = [
   [0, 1],
 ]
 
-const destinations = [school, warehouse, city, ...afterParks, ionCity]
+const destinations = { 3: school, 4: warehouse, 5: city, 10: ionCity }
 const colors = [
   { edge: 0x134370, accent: 0xe87b18, line: 0xf3bf38, iron: 0x304459 },
   { edge: 0x24535c, accent: 0xe45a25, line: 0xf6be38, iron: 0x292d32 },
@@ -76,10 +77,13 @@ const colors = [
   { edge: 0x303569, accent: 0xff1a71, line: 0x28ffc9, iron: 0x17152a },
   { edge: 0x142436, accent: 0xfa4720, line: 0x009eb5, iron: 0x0f1524 },
   { edge: 0x222544, accent: 0xff3864, line: 0x46faff, iron: 0x181935 },
+  { edge: 0x08384b, accent: 0xff6043, line: 0x55ffda, iron: 0x102736 },
+  { edge: 0x12515c, accent: 0xef4d31, line: 0xffbd37, iron: 0x382a40 },
+  { edge: 0x242059, accent: 0xf6324b, line: 0xffd645, iron: 0x192647 },
 ]
 export function createPark(location, assets, covers) {
   const index = locations[location].light
-  const destination = destinations[location - 3]
+  const destination = destinations[location] ?? (location >= 6 ? afterPark : null)
   const spire = destination === ionCity
   const scene = new T.Scene(),
     style = destination
@@ -121,7 +125,7 @@ export function createPark(location, assets, covers) {
   const lit = (map) => register(new T.MeshLambertMaterial({ map, side: T.DoubleSide }))
   const unlit = (map, extra = {}) => register(new T.MeshBasicMaterial({ map, side: T.DoubleSide, ...extra }))
   const surfaces = materialsFor(location === 5 ? 0 : index, assets, register, canvas, destination && style.name)
-  const { solid, slab, floor, metal, stripes, planks, pipeWall, mural } = surfaces
+  const { solid, slab, floor, metal, stripes, planks, pipeWall, openingWall, mural } = surfaces
   const light = unlit(null)
   // Emit static faces into per-material batches, avoiding one draw call per detail.
   const paint = new T.Color()
@@ -160,11 +164,13 @@ export function createPark(location, assets, covers) {
       const mesh = new T.Mesh(geo, mat)
       mesh.receiveShadow = !mat.isMeshBasicMaterial
       mesh.castShadow =
+        mat.userData.castShadow === true ||
         mat.userData.vehicle === true ||
         mat.name === 'Planting' ||
         mat === solid ||
         mat === slab ||
         mat === pipeWall ||
+        mat === openingWall ||
         mat === planks ||
         mat === metal ||
         mat === stripes ||
@@ -268,7 +274,7 @@ export function createPark(location, assets, covers) {
     depthWrite: false,
   })
 
-  const { sun, skyUniforms } = lightPark({ scene, index, location, canvas, register, assets, style, animated })
+  const { sun, aimSun, skyUniforms } = lightPark({ scene, index, location, canvas, register, assets, style, animated })
   if (location < 5) rect(0, -0.002, 0, 254, 308, 0xffffff, floor, uvTile(254 / 6, 308 / 6))
   function fun(x, z, width, length, height, run, angle = 0, rail = false, accent = false) {
     const cs = Math.cos(angle),
@@ -489,6 +495,7 @@ export function createPark(location, assets, covers) {
     metal,
     planks,
     pipeWall,
+    openingWall,
     mural,
     slab,
     stripes,
@@ -708,6 +715,7 @@ export function createPark(location, assets, covers) {
       }
     }
     addNeighborhood({ ...kit, scene, flush, assets, register, skyUniforms, animated, decal, glow, rand, pick })
+    if (location < 3) windArt({ ...kit, glow, skyUniforms }, location)
     return addPromenade({ ...kit, bounds, glow })
   }
   let pedestrians, sightline
@@ -747,13 +755,27 @@ export function createPark(location, assets, covers) {
   const leaves = protectSightline(materials.slice(plantingStart))
   const cutaway = props.cutaway
   props.cutaway = (rider, eye) => {
+    ride.cutaway?.(rider, eye)
     sightline?.(rider, eye)
     leaves(rider, eye)
     cutaway(rider, eye)
   }
   surfaces.contact.value = bakeContact(canvas, spire ? (x, z) => heightAt(x, z) - deckHeight(z) : heightAt, rails)
-  const sunlight = sun.position.clone()
   const lamps = scene.children.filter((o) => o.isPointLight).map((o) => [o, o.position.clone(), o.intensity])
+  function focusLights({ x, z }) {
+    aimSun(Math.round(x / 4) * 4, spire ? deckHeight(z) : 0, Math.round(z / 4) * 4)
+    for (const [lamp, base, power] of lamps) {
+      // Stagger the pools of light. Fade at the original cell boundary
+      // so a lamp is dark before it moves to the next block.
+      const col = Math.round((x - base.x) / 50), row = Math.round((z - base.z) / 60)
+      const cx = base.x + 50 * col, cz = base.z + 60 * row
+      lamp.position.x = cx + 5 * Math.sin(2.3 * row + 0.12 * base.z * col)
+      lamp.position.z = cz + 7 * Math.sin(1.7 * col - 0.16 * base.x * row)
+      if (spire) lamp.position.y = base.y + deckHeight(lamp.position.z)
+      const fade = clamp(Math.min(25 - Math.abs(cx - x), 30 - Math.abs(cz - z)) / 6)
+      lamp.intensity = power * fade * fade * (3 - 2 * fade)
+    }
+  }
   const geometry = []
   scene.traverse((o) => {
     if (o.geometry) geometry.push(o.geometry)
@@ -766,7 +788,7 @@ export function createPark(location, assets, covers) {
     land: ride.land,
     goalSpot: ride.goalSpot,
     deckHeight: spire ? deckHeight : undefined,
-    getFrame: ride.getFrame,
+    getFrame: ride.getFrame && (() => ride.getFrame()),
     setFrame: ride.setFrame && (frame => {
       if (!frame) return
       ride.setFrame(frame)
@@ -787,22 +809,10 @@ export function createPark(location, assets, covers) {
     heightAt,
     rails,
     transitionAt: createTransitions(features),
+    focusLights,
     update(dt, rider) {
-      const { x, z } = rider
       pedestrians?.update(dt, rider)
-      sun.target.position.set(Math.round(x / 4) * 4, spire ? deckHeight(z) : 0, Math.round(z / 4) * 4)
-      sun.position.copy(sunlight).add(sun.target.position)
-      for (const [lamp, base, power] of lamps) {
-        // Stagger the pools of light. Fade at the original cell boundary
-        // so a lamp is dark before it moves to the next block.
-        const col = Math.round((x - base.x) / 50), row = Math.round((z - base.z) / 60)
-        const cx = base.x + 50 * col, cz = base.z + 60 * row
-        lamp.position.x = cx + 5 * Math.sin(2.3 * row + 0.12 * base.z * col)
-        lamp.position.z = cz + 7 * Math.sin(1.7 * col - 0.16 * base.x * row)
-        if (spire) lamp.position.y = base.y + deckHeight(lamp.position.z)
-        const fade = clamp(Math.min(25 - Math.abs(cx - x), 30 - Math.abs(cz - z)) / 6)
-        lamp.intensity = power * fade * fade * (3 - 2 * fade)
-      }
+      focusLights(rider)
       for (const tick of animated) tick(dt)
     },
     dispose() {

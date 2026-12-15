@@ -1,12 +1,12 @@
 # Hard Flip
 
-[Download Hard-Flip.html](https://github.com/miguelsolorio/hard-flip/releases/latest/download/Hard-Flip.html) and open it in a WebGL 2 browser to play offline. The local After Hours build contains eleven locations, five skaters, artwork, fonts and music. Run `npm run build` to create it in the project root. For a persistent origin across builds, run `npm ci` and `npm run dev` and open the local URL. Scores are stored locally by browser, park and mode.
+[Download Hard-Flip.html](https://github.com/miguelsolorio/hard-flip/releases/latest/download/Hard-Flip.html) and open it in a WebGL 2 browser to play offline. The local build contains fourteen locations, five skaters, artwork, fonts and music. Run `npm run build` to create it in the project root. For a persistent origin across builds, run `npm ci` and `npm run dev` and open the local URL. Scores are stored locally by browser, park and mode.
 
 ## After Hours
 
 **Cover Shots** is a solo career that also works offline. Open the orange book on the home screen (RT on a controller). Choose an issue and **Skate this spot** for a Free Skate drop-in. Land the assignment and bank the line. The game prints your rider and an action shot on the cover. Keep your favorites with **Save cover**. Scores, issues, negatives and unlocks stay in this browser. Private browsing or moving the standalone file can change the available storage.
 
-- Print issues 01–06 to open **The Foldout**. **Bonus issues** has five more assignments, one per new park.
+- Print issues 01–06 to open **The Foldout**. **Bonus issues** has eight more assignments, one per new park.
 - For **Luz**, bank a grind in a secret room at Bellwood High and ollie through a secret room window at Freight 88. Her special is **Clock Out**.
 - For **Echo**, ride through a glowing film strip in each original park. Check each cover for a room clue. In **Darkroom & unlocks** select **Develop negatives** to reveal the rider. Try **Afterimage** on a full meter.
 - For the Bellwood cover, approach spot 13 straight on with Grind held. Release Grind as you flip off a lunch table, hold Manual to land and release it to bank. You can add a spin during the flip.
@@ -26,6 +26,19 @@ In Free Skate, record at least a second from a rolling start and select **Skate 
 | Dead Air FM | Approach the tonearm from the arrows on the right. The records carry you sideways. Try the speaker at spot 14 and the moving crossfader at spot 08. A silent beat keeps the booth active when music is off. |
 | The Foldout | Push along the printed ramp to tear through your own cover. Look south from the last row of spots for cutouts from the original parks. |
 | Ion Spire | Start at Ignition (23) and ride north over the cyan arrows. Try a flip during the launch. |
+| Glass Reef | Hold Push and Grind up Manta Run (13) until the sonar wave appears at the crest. Release Grind, land and bank **Slipstream**. |
+| Sky Fair | For the **First light** cover, select **Dawn Patrol (13)**. Push through the gold sun ring. The similarly named First Light (25) is a separate cradle. |
+| Tilt City | At Jackpot (13), keep your wheels down across 1, 2 and 3. Reach each next light within four seconds and land the launch for **Extra ball**. |
+
+### More lines at the new parks
+
+- **Glass Reef, Palau** — Grab over a plume at 08 or 21. To stay low, manual at least four metres across a submarine at 02 or 15. Watch for manta rays through the glass.
+- **Sky Fair, Albuquerque** — Grind to the gold crest of the mooring line at 12 or 23, or grab above the striped balloon fabric at 08 or 20. Use the map to see the whole flight field against the mesas.
+- **Tilt City, Chicago** — Catch the wireform at 08 or 23 for a U-turn or turn briefly toward either red paddle at 12 or 19 and hold Grind along its chrome spine. Hit a bumper and watch its lamp and spring in the Pocket Filmer.
+
+Each skater has a matching board print and grip tape design. Use a flip and scrub the replay to see both sides. Look for the pelican at Pacific Park, the pigeon at Skyline and the koi at Neon Yard on the starting halfpipes. At Bellwood High, follow the pennants to the lunch tables. Ride beneath the twin fans at Freight 88 or find the illuminated Cinema 88 marquee on Mercer St.
+
+Try the center line at each new park with the Pocket Filmer. Watch a luminous manta lift off the rail in Glass Reef, ribbons unfurl from the sun at Sky Fair and the backglass wink at you in Tilt City.
 
 ### Ion Spire · Neo Seoul
 
@@ -35,7 +48,9 @@ The map shows the floor of each spot. Fast travel to 23, 18, 13, 08 or 03 to pra
 
 ## Skate together
 
-In the online build, choose the same location and press **Skate now**. Free Skate and 2 Min Session share one room for each of the eleven parks. Up to eight guests can ride together. Green numbers identify other riders on the map. On software-only WebGL, the game draws up to two nearby guests in 3D and tracks everyone on the map. Your scores, timer, collisions, stars and breakable scenery stay local.
+In the online build, choose the same location and press **Skate now**. Free Skate and 2 Min Session share one room for each of the fourteen parks. Up to eight guests can ride together. Green numbers identify other riders on the map. On software-only WebGL, the game draws up to two nearby guests in 3D and tracks everyone on the map. Your scores, timer, collisions, stars and breakable scenery stay local.
+
+The player count beside **Online** shows how many people are skating across all parks. Open **Location** to see each park’s occupancy. Green means there’s someone to join, gray means the park is empty, and **Full** means all eight places are taken. Browsing and paused players don’t count. Counts disappear if the service is unavailable or you select Solo.
 
 **Online** shares your selected rider and movement with the other guests. Switch to **Solo** from home or Pause to remember that preference on this device. Leaving the run, pausing or opening the map or camera releases your place. The map shows a snapshot of guests at pause. Resume to reconnect. If a park fills up or the service goes offline, you can keep skating while the game retries. The standalone download always runs solo and contains no multiplayer connection.
 
@@ -115,9 +130,11 @@ Inspect the current skin, hair, clothing and accessories (`review/materials/inde
 
 ## Explore
 
-Open **45 Features** from the main menu, press M or R3, or open the game with `#features` in the URL. Pick a photo to start Free Skate in the pictured park with your selected skater. The Ferris wheel, train transfer and turntable lead straight to their cover assignments. The three Foldout features open once you print the six original covers. Reset returns to the selected feature. Your previous park and mode settings return when you exit to the menu.
+Open **54 Features** from the main menu, press M or R3, or open the game with `#features` in the URL. Pick a photo to start Free Skate in the pictured park with your selected skater. The Ferris wheel, train transfer and turntable lead straight to their cover assignments. The three Foldout features open once you print the six original covers. Reset returns to the selected feature. Your previous park and mode settings return when you exit to the menu.
 
-### Three new locations
+### Bellwood High, Freight 88 and Mercer St.
+
+Look up from the starting line for the Hawks banners at Bellwood, the spinning fans at Freight 88 and the chase lights on the Cinema 88 marquee at Mercer St. You can scrub their motion in the Pocket Filmer.
 
 Choose **Location** on the home screen for the full list of destinations. Each has 25 connected spots, 25 stars, two hidden rooms and separate timed and Free Skate records. See the new locations in play (`review/locations/index.html`).
 
@@ -140,7 +157,7 @@ Follow the arrows into either end of the loop while riding or holding a manual. 
 
 Each location measures 250 × 304 m. The 25 spots in each park connect without loading screens. Start at spot 13 (23 in Ion Spire) and follow the painted run-ins to find new lines. Open the map with **M**, **R3**, or a tap on the mini-map. Select a spot and press Enter, A, or Fast Travel to face its approach. The map pauses the clock. Traveling drops the active combo and preserves your banked score, special meter, goals and stars. In a regular run, Reset returns you to your starting spot.
 
-In Free Skate, press **Q** or **RT**, or pause and select **Set session marker**, to store your rolling position, heading and speed. Press **T** or **L3** or tap **Retry marker** to return. Fast travel replaces this marker with a new map drop-in. After using the map in Free Skate, choose **Retry last drop-in** from Pause or press **T** or **L3**. This returns you to your last fast-travel destination and drops only the active combo. Reset still takes you to spot 13 or your original feature-picker start.
+In Free Skate, press **Q** or **RT**, or pause and select **Set session marker**, to store your rolling position, heading and speed. Press **T** or **L3** or tap **Retry marker** to return. Fast travel replaces this marker with a new map drop-in. After using the map in Free Skate, choose **Retry last drop-in** from Pause or press **T** or **L3**. This returns you to your last fast-travel destination and drops only the active combo. Reset takes you to the park start (13, or 23 at Ion Spire) or your original feature-picker start.
 
 The cyan arrow marks your position. The orange frame marks your destination. In **Spots**, hover for a name or select a spot to see its details. Switch between **Spots**, **Stars** and **Aerial** with **E**, **RB** or the view buttons.
 
@@ -166,7 +183,7 @@ Enter a room for 1,000 points and a blue outline on the map. Inside, follow the 
 - Run `node tests/location-tour.mjs` after building to check the new locations offline and refresh the gameplay gallery (`review/locations/index.html`).
 - Run `node tests/location-motion.mjs` for consecutive gameplay frames and the north jump on Mercer St. Run `node tests/location-performance.mjs` separately to measure opening runs across the original six locations.
 - After building, `node tests/gamepad.mjs` simulates an Xbox controller in a second slot and tests menu and gameplay input, disconnect and reconnect offline.
-- After building, `npm test` checks rider motion, scoring, pedestrian clearance, spawns, terrain, stars and rail heights across the original 150 spots and plays the standalone file with keyboard and emulated touch controls. `npm run test:photo` checks the photo controls, PNG export and resuming a run. `npm run test:timed` plays a full two-minute session and checks score persistence. Set `BASE_URL` to test a running server instead.
+- After building, `npm test` checks rider motion, scoring, pedestrian clearance, spawns, terrain, stars and rail heights in the six original parks and the three newest parks and plays the standalone file with keyboard and emulated touch controls. `npm run test:photo` checks the photo controls, PNG export and resuming a run. `npm run test:timed` plays a full two-minute session and checks score persistence. Set `BASE_URL` to test a running server instead.
 
 Original menu artwork and prompts are documented in [ART.md](ART.md). The game uses Three.js, Lucide, Anton, Barlow, Barlow Condensed and Permanent Marker. Their notices are embedded in the standalone file and written to `dist/licenses.txt`.
 
@@ -174,9 +191,14 @@ Original menu artwork and prompts are documented in [ART.md](ART.md). The game u
 - After building, run `npm run test:hours` for the career, camera, rider, replay, doubles and offline interface checks. Run `QUICK=1 node scripts/after-tour.mjs` for all 100 new spots and four bonus assignments. Omit `QUICK` to render the routes.
 - For gameplay captures with earned covers run `CAPTURE=1 node tests/after-career.mjs`, then `node tests/after-offline.mjs` and `node scripts/after-landmarks.mjs`. These use disposable browser contexts.
 
+- Run `node tests/fieldwork.mjs` to exercise the new park routes, cover shots, rail exits, rollover order, bumper contacts and replay state. Use `node tests/after-offline.mjs 9 11 12 13` to check the standalone destinations.
+- With a VP9-capable FFmpeg and Playwright Chromium installed, run `node scripts/field-reel.mjs reel` for 60 Hz gameplay samples encoded at 30 fps under `review/fieldwork/reel/`. Set `FFMPEG` to an explicit binary path if necessary. Use `LOW=1` for software WebGL at 30 Hz. See [ART.md](ART.md) for asset export commands.
+
 ## Graphics review
 
 Paths under `review/` throughout this guide refer to local development captures and are excluded from the public checkout.
+
+Open `review/fieldwork/index.html` for fifteen gameplay routes, five paired rider videos, a before-and-after slider for six parks and the offline timing reports. Use the quality selector and quarter-speed playback to inspect launches and landings. The full list of improvements is in `review/fieldwork/CHANGES.md`. For another two-minute run, use `node scripts/field-session.mjs repeat Hard-Flip.html 11 12 13` in an environment with Playwright Chromium and Metal support.
 
 Compare coasting before and after the re-rig (`review/movement/coasting.mp4`) or watch all three riders at skating speed (`review/movement/skating.mp4`). The second video pairs the chase camera with a side view of the same run through Pacific Park. Each rider coasts, pushes, crouches, kickflips, grabs an Indy and rolls away. Both videos use gameplay lighting and resolution. Capture notes and checks (`review/movement/README.md`).
 

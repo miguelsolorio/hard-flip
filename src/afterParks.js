@@ -1,6 +1,11 @@
 // Physical sets for the four After Hours issues. Everything, including the
 // map photography, uses these builders. Distances and velocities are metres.
 import * as T from 'three'
+import { glassReef } from './glassReef.js'
+import { reefLines } from './reefLines.js'
+import { tiltCabinet } from './tiltCabinet.js'
+import { tiltLines } from './tiltLines.js'
+import { skyFair, skyFairLines } from './skyFair.js'
 import { pier, pierLines } from './pier.js'
 import { freight, freightLines } from './train.js'
 import { studio, studioLines } from './studio.js'
@@ -91,9 +96,22 @@ function tools(k) {
   return { ...k, spot, road, sign, chevron, wall, group, surround, surface, floorArt }
 }
 
-export function afterLines(kit) {
-  if (kit.location < 6) return {}
-  return [pierLines, freightLines, studioLines, pressLines][kit.location - 6](tools(kit))
+// Use permanent destination IDs. Ion Spire (10) has its own multi-floor builder.
+const sets = {
+  6: [pier, pierLines],
+  7: [freight, freightLines],
+  8: [studio, studioLines],
+  9: [presses, pressLines],
+  11: [glassReef, reefLines],
+  12: [skyFair, skyFairLines],
+  13: [tiltCabinet, tiltLines],
 }
 
-export const afterParks = [pier, freight, studio, presses].map(build => kit => build(tools(kit)))
+export function afterLines(kit) {
+  const set = sets[kit.location]
+  return set ? set[1](tools(kit)) : {}
+}
+
+export function afterPark(kit) {
+  sets[kit.location][0](tools(kit))
+}

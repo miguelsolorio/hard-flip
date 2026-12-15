@@ -121,6 +121,14 @@ function effect(name, detail, state) {
       noiseHit(effects, t, 4500, 0.05, 0.19)
       ping(440, 0.08, 0.09)
       break
+    case 'rollover': {
+      // Three tuned electromechanical bells, the last one resolving the bank.
+      const hz = [523.25,659.26,784][detail.step]
+      ping(hz,.32,.13)
+      ping(hz*2.016,.14,.05)
+      if (detail.step===2) ping(1046.5,.48,.11,.09)
+      break
+    }
     case 'jump':
       clip('pop', .51, 0, .96 + Math.random() * .1)
       break

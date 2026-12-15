@@ -11,17 +11,20 @@ try {
   await page.waitForFunction(() =>
     Array.from(document.querySelectorAll('.featureCard img')).every((img) => img.naturalWidth > 0),
   )
-  assert.equal(await page.locator('.featureCard').count(), 45)
-  assert.equal(await page.locator('.featureCard img').count(), 45)
-  assert.equal(new Set(await page.locator('.featureCard strong').allTextContents()).size, 45)
-  assert.equal(await page.locator('.featureCrop').count(), 25)
+  assert.equal(await page.locator('.featureCard').count(), 54)
+  assert.equal(await page.locator('.featureCard img').count(), 54)
+  assert.equal(new Set(await page.locator('.featureCard strong').allTextContents()).size, 54)
+  assert.equal(await page.locator('.featureCrop').count(), 34)
   const crops = await page.locator('.featureCard:has(.featureCrop)').evaluateAll(cards =>
     cards.map(card => [Number(card.querySelector('img').dataset.sheet), card.querySelector('strong').textContent]))
   assert.deepEqual(crops.filter(([park]) => park < 6).map(([, name]) => name),
     ['Bleachers','Conveyor','Subway','Hurdles','I-beams','Curbs','Ball court','Pallets','Roadworks'])
   assert.deepEqual(crops.filter(([park]) => park >= 6), [
+    [11,'Ray rail'], [12,'Sun ring'], [13,'Rollover'],
     [6,'Ferris wheel'], [7,'Train transfer'], [8,'Turntable'], [9,'Cover jump'],
     [10,'Pulse pad'], [10,'Sky lift'], [10,'Mag rail'], [10,'Roof boost'],
+    [11,'Blowhole'], [12,'Mooring line'], [11,'Sub deck'], [12,'Silk waves'],
+    [13,'Wireform'], [13,'Flippers'],
     [6,'Surf gap'], [7,'Boxcar'], [8,'Speaker'], [9,'Paper folds'],
     [6,'Arcade'], [8,'Crossfader'], [9,'Staples'], [8,'Patch cable'],
   ])
@@ -30,9 +33,18 @@ try {
   assert.deepEqual(await page.locator('.featureCard.gated strong').allTextContents(),
     ['Cover jump','Paper folds','Staples'])
   assert.deepEqual(await page.locator('.featureLock').allTextContents(), Array(3).fill('Print issues 01–06'))
+  assert.deepEqual(await page.locator('.featureCard:has(small b) strong').allTextContents(),
+    ['Ray rail','Sun ring','Rollover'])
+  // Column five ends one row early in the desktop gallery.
+  await page.locator('.featureCard').nth(4).focus()
+  await page.keyboard.press('ArrowUp')
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.idx), '49')
+  await page.keyboard.press('ArrowDown')
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.idx), '4')
   for (const [width, height] of [
     [1366, 900],
     [390, 844],
+    [320, 568],
     [844, 390],
     [720, 880],
   ]) {
@@ -48,7 +60,7 @@ try {
   await page.waitForSelector('.featureGrid')
   await page.keyboard.press('Escape')
   await page.click('[data-action=features]')
-  await page.keyboard.press('ArrowRight')
+  assert.equal(await page.evaluate(()=>document.activeElement.dataset.idx),'0')
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('Enter')
   await page.waitForSelector('#game:visible')

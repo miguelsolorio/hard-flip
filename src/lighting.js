@@ -1,3 +1,4 @@
+import { underwaterAtlas, underWater } from './reefLight.js'
 import { locations } from './locations.js'
 import * as T from 'three'
 
@@ -8,6 +9,7 @@ const maps = {
   back: '/rear.webp',
   palms: '/palms.webp',
   paint: '/paint.webp',
+  fauna: '/fauna.webp',
   grit: '/grit.webp',
   concrete: '/slab-diff.webp',
   normal: '/slab-nor_gl.webp',
@@ -17,9 +19,14 @@ const images = new Map()
 export async function loadMaps(location) {
   const index = locations[location].light
   const assets = {}
+  // Signs and embroidered prints bake text into bitmaps on first load.
+  // Wait for the bundled typefaces even on a cold, direct feature link.
+  const lettering = document.fonts.load('76px Anton')
   await Promise.all(
     Object.entries(maps).map(async ([name, paths]) => {
+      if ((location===11 || location===13) && (name==='front' || name==='back')) return
       if (index !== 0 && name === 'palms') return
+      if (location >= 3 && name === 'fauna') return
       if (index !== 1 && (name === 'timber' || name === 'wood')) return
       const path = Array.isArray(paths) ? paths[index] : paths
       if (!images.has(path)) {
@@ -37,6 +44,7 @@ export async function loadMaps(location) {
       assets[name] = texture
     }),
   )
+  await lettering
   return assets
 }
 
@@ -88,7 +96,15 @@ export function lightPark({ scene, index, location, canvas, register, assets, st
   const seconds = { value: 0 }
   animated.push((dt) => (seconds.value += dt))
   // Place each photo on the sphere at its own measured horizon and angular scale.
-  const atlas = canvas(4096, 2048, (g, w, h) => {
+  const atlas = canvas(4096, 2048, location === 11 ? underwaterAtlas : (g, w, h) => {
+    if (location === 13) {
+      const wall = g.createLinearGradient(0,0,0,h)
+      for (const [p,color] of [[0,'#02051a'],[.38,'#14132e'],[.5,'#381551'],[.58,'#071132'],[1,'#060814']])
+        wall.addColorStop(p,color)
+      g.fillStyle=wall
+      g.fillRect(0,0,w,h)
+      return
+    }
     const skyGradient = g.createLinearGradient(0, 0, 0, h / 2)
     skyGradient.addColorStop(0, ['#0e4a90', '#283c6a', '#010517'][index])
     skyGradient.addColorStop(0.58, ['#2377c5', '#627dad', '#041647'][index])
@@ -229,6 +245,11 @@ export function lightPark({ scene, index, location, canvas, register, assets, st
       uniform float turn,distanceScale,seconds;
       uniform vec3 lightDir,cloudColor,haze;
       void main(){
+        ${location === 11 ? underWater : location === 13 ? `
+        vec3 d = normalize(ray);
+        gl_FragColor=vec4(textureLod(panorama,vec2(.5,.5+asin(clamp(d.y,-1.,1.))/3.14159265),0.).rgb,1.);
+        #include <colorspace_fragment>
+        ` : `
         // Intersect a fixed distant sphere so verticals stay rigid as we move.
         vec3 viewDir = normalize(ray);
         vec3 eye = cameraPosition * distanceScale;
@@ -300,6 +321,7 @@ export function lightPark({ scene, index, location, canvas, register, assets, st
         #endif
         gl_FragColor=vec4(col,1.);
         #include <colorspace_fragment>
+        `}
       }`,
     }),
   )
@@ -334,15 +356,15 @@ export function lightPark({ scene, index, location, canvas, register, assets, st
   const right = new T.Vector3().crossVectors(sun.up, lightVector).normalize()
   const up = new T.Vector3().crossVectors(lightVector, right).normalize()
   const axes = [right, up]
-  animated.push(() => {
+  function aimSun(x, y, z) {
     const texel = (shadowCamera.right - shadowCamera.left) / sun.shadow.mapSize.x
-    const target = sun.target.position
+    const target = sun.target.position.set(x, y, z)
     for (const axis of axes) {
       const projection = target.dot(axis)
       target.addScaledVector(axis, Math.round(projection / texel) * texel - projection)
     }
     sun.position.copy(target).add(lightVector)
-  })
+  }
   const fill = new T.HemisphereLight(
     [0xc9dfff, 0xbdceff, 0xb3bfff][index],
     [0xdac3ad, 0xe1ae9b, 0xd765aa][index],
@@ -370,7 +392,7 @@ export function lightPark({ scene, index, location, canvas, register, assets, st
       scene.add(point)
     }
   }
-  return { sun, skyUniforms: skyMat.uniforms }
+  return { sun, aimSun, skyUniforms: skyMat.uniforms }
 }
 
 // Ambient occlusion at the foot of the ramps, baked once per park in world space.

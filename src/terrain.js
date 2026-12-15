@@ -45,6 +45,7 @@ export function createTerrain({
   metal,
   planks,
   pipeWall,
+  openingWall,
   slab,
   stripes,
   light,
@@ -150,7 +151,8 @@ export function createTerrain({
     }
   }
 
-  function pipe(x, z, w, d, h, angle = 0) {
+  function pipe(x, z, w, d, h, angle = 0, opening = false) {
+    const wallMaterial = opening && openingWall ? openingWall : pipeWall
     const end = d / 2,
       run = min(1.5 * h, 0.24 * d),
       flat = end - run
@@ -177,7 +179,7 @@ export function createTerrain({
       // a normal bias before the renderer flips a double-sided face.
       const sign = Math.sign(a)
       const points = [at(a, sign * l), at(b, sign * m), at(b, -sign * m), at(a, -sign * l)]
-      if (mat === pipeWall) {
+      if (mat === wallMaterial) {
         const uv = [
           [l, arc[j - 1]],
           [m, arc[j]],
@@ -213,7 +215,7 @@ export function createTerrain({
         if (b >= lip - 0.014 && b <= lip)
           strip(s * a, s * b, b === lip ? edge : marker, b === lip ? stripes : trim)
         else if (b === rim) strip(s * a, s * b, accent, stripes)
-        else strip(s * a, s * b, b > lip && b < rim ? iron : concrete, b <= lip ? pipeWall : slab, j)
+        else strip(s * a, s * b, b > lip && b < rim ? iron : concrete, b <= lip ? wallMaterial : slab, j)
       }
       const coping = (v) => P((s * lip * w) / 2, h + 0.085, v)
       addRail(coping(-flat), coping(flat))

@@ -14,7 +14,9 @@ const options = process.platform === 'darwin' && !process.env.SOFTWARE
   ? { channel:'chromium', args:['--use-angle=metal','--ignore-gpu-blocklist'] }
   : { args:['--enable-unsafe-swiftshader'] }
 const shot = async (page, name) => {
-  if (process.env.SNAP) await page.screenshot({path:'review/multiplayer/' + name + '.jpg', quality:93})
+  if (!process.env.SNAP) return
+  await page.waitForTimeout(250)
+  await page.screenshot({path:'review/multiplayer/' + name + '.jpg', quality:93})
 }
 const waitCount = (p,n) => p.waitForSelector('#parkStatus[data-state="online"][data-count="'+n+'"]')
 const waitState = (p,state) => p.waitForSelector('#parkStatus[data-state="'+state+'"]')
@@ -29,6 +31,7 @@ async function open(rider, mode, mobile = false) {
   })
   page.setDefaultTimeout(60000)
   page.on('websocket',ws=>ws.on('framesent',({payload})=>{
+    if (ws.url().endsWith('/v1/presence') && payload === 'counts') return
     if (payload !== 'ping' && !parsePose(payload)) {
       console.error('Invalid frame:',payload)
       errors.push('Invalid pose')
@@ -56,6 +59,10 @@ async function open(rider, mode, mobile = false) {
     window.WebSocket = class extends Original {
       constructor(url) {
         super(url)
+        if (url.endsWith('/v1/presence')) {
+          window.directory = this
+          return
+        }
         window.sockets.push(this)
         this.addEventListener('message',e=>{
           if (e.data !== 'pong') window.received.push(JSON.parse(e.data))
@@ -63,7 +70,7 @@ async function open(rider, mode, mobile = false) {
         this.addEventListener('close', e => console.log('socket close', e.code))
       }
       send(msg) {
-        if (msg !== 'ping') window.framesSent.push(JSON.parse(msg))
+        if (msg !== 'ping' && msg !== 'counts') window.framesSent.push(JSON.parse(msg))
         super.send(msg)
       }
     }
@@ -81,10 +88,43 @@ async function open(rider, mode, mobile = false) {
   }, [rider,mode])
   await page.goto(base)
   await page.waitForSelector('#onlineToggle[aria-pressed=true]')
+  await page.waitForSelector('#onlineTotal:visible')
+  assert.equal(await page.textContent('#onlineTotal'),mobile?'2 players':'0 players')
+  assert.equal(await page.textContent('.pick .occupancy'),mobile?'1 / 8':'0 / 8')
   await shot(page, mobile?'menu-touch':'menu')
+  await page.click('.pick[data-idx="1"]')
+  await page.waitForSelector('.locations .occupancy:visible')
+  const cards = page.locator('.locations .occupancy')
+  assert.equal(await cards.count(),14)
+  assert.equal(await cards.nth(3).textContent(),mobile?'1 / 8':'0 / 8')
+  if (!mobile) {
+    // An older directory can only report the first eleven parks. Its
+    // response should preserve navigation and leave newer counts unknown.
+    const hidden = await page.evaluate(() => {
+      const data = JSON.stringify({type:'presence', counts:Array(11).fill(0)})
+      window.directory.dispatchEvent(new MessageEvent('message', { data }))
+      return [...document.querySelectorAll('.locations .occupancy')].map(el=>el.hidden)
+    })
+    assert.deepEqual(hidden, Array.from({length:14}, (_,i)=>i>=11))
+    assert.equal(await page.evaluate(()=>window.directory.readyState),1)
+    await page.evaluate(()=>window.fill(1,13))
+    await page.waitForFunction(()=>document.querySelector('#onlineTotal').textContent==='1 player')
+    assert.equal(await cards.nth(13).textContent(),'1 / 8')
+    assert(await cards.nth(13).isVisible())
+    assert.equal(await cards.nth(10).textContent(),'0 / 8')
+    assert.equal(await page.evaluate(()=>document.activeElement.dataset.value),'0')
+    await page.evaluate(()=>window.fillers.pop().close())
+    await page.waitForFunction(()=>document.querySelector('#onlineTotal').textContent==='0 players')
+  }
+  await shot(page, mobile?'parks-touch':'parks')
+  await page.keyboard.press('Escape')
+  await page.click('[data-action=change][data-idx="1"][data-step="1"]')
+  assert.equal(await page.textContent('.pick .occupancy'),'0 / 8')
+  await page.click('[data-action=change][data-idx="1"][data-step="-1"]')
   await page.click('[data-action=start]')
   await page.waitForSelector('#world:visible')
   await page.keyboard.down('s')
+  assert.equal(await page.evaluate(()=>window.directory.readyState),3)
   return page
 }
 try {
@@ -148,6 +188,9 @@ try {
   // other browser to render. Use Free Skate for the remaining lifecycle tests.
   await b.keyboard.press('Escape')
   await waitCount(a,1)
+  await b.waitForFunction(()=>document.querySelector('dialog [data-total]')?.textContent==='2 players')
+  assert.equal(await b.textContent('dialog .occupancy'),'1 / 8','exclude the paused rider')
+  await shot(b,'pause-counts')
   const departed = await a.evaluate(()=>window.received.length)
   await b.click('dialog [data-action=end]')
   await b.click('dialog [data-action=home]')
@@ -178,10 +221,14 @@ try {
   await waitCount(a,1)
   await b.reload()
   await b.waitForSelector('#onlineToggle[aria-pressed=false]')
+  assert.equal(await b.evaluate(()=>window.directory),undefined,'saved Solo never opens the directory')
+  assert.equal(await b.locator('#onlineTotal').isVisible(),false)
   console.log('Map snapshot, reset, photo, pause and saved Solo passed')
   await a.evaluate(()=>window.fill(7,0))
   await waitCount(a,8)
   await b.click('#onlineToggle')
+  await b.waitForFunction(()=>document.querySelector('#onlineTotal').textContent==='9 players')
+  assert.equal(await b.textContent('.pick .occupancy'),'Full')
   await b.click('[data-action=start]')
   await waitState(b,'full')
   await shot(b,'full-touch')

@@ -3,7 +3,7 @@ import * as T from 'three'
 // Scatter small, tapered locks on the *surface* of the scan. The colour sample
 // distinguishes a hat from the hair underneath it and keeps stray fibres off
 // the skin. All points on a lock share its root's skin weights.
-export function groom(mesh, index) {
+export function groom(mesh, index, workCap = false) {
   if (typeof document === 'undefined') return
   const map = mesh.material.map
   const strip = document.createElement('canvas')
@@ -82,6 +82,8 @@ export function groom(mesh, index) {
             r - b < 52 &&
             g - r < 30
     if (!hair) continue
+    // Keep flyaways below the sweatband and in the middle of the ponytail opening.
+    if (workCap && y > 1.6 && (y > 1.71 || z > -0.03 || x < 0.064 || x > 0.091)) continue
     N.fromBufferAttribute(normal, k)
     const count = index === 1 ? 1 : 2
     for (let j = 0; j < count; j++) {

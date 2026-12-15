@@ -13,6 +13,9 @@ const locations = [
   [[25, 60, 'Tape Vault'], [-75, -60, 'Green Room']],
   [[-25, 0, 'The Darkroom'], [75, 60, 'Cutting Room']],
   [[-75, 120, 'Night Shift'], [75, 120, 'Blackout']],
+  [[-25, 0, 'Dive Locker'], [75, -60, 'The Hatch']],
+  [[-75, -60, 'Pilot Lounge'], [75, 60, 'Chase Crew']],
+  [[-75, 60, 'Coin Op'], [75, -60, 'Replay']],
 ]
 const sides = [-1, 1]
 const cream = 0xfff2cc
@@ -33,6 +36,18 @@ function muralArt(g, index, name, accent) {
       g.moveTo(0, 256)
       for (let x = 0; x <= 1024; x += 4)
         g.lineTo(x, 135 + i * 28 + Math.sin(x / 74 + i) * 30 + Math.sin(x / 29) * 6)
+      g.lineTo(1024, 256)
+      g.fill()
+    }
+  } else if (index === 3) {
+    for (const [j, color] of ['#854047','#cd5140','#ff954e','#ffc860'].entries()) {
+      g.fillStyle = color
+      g.beginPath()
+      g.moveTo(0, 256)
+      for (let x = 0; x <= 1024; x += 16) {
+        const rim = Math.max(0, Math.sin(x/79 + j*2))
+        g.lineTo(x, 138 + j*32 - Math.min(1, rim*4)*75 + 6*Math.sin(x/27))
+      }
       g.lineTo(1024, 256)
       g.fill()
     }
@@ -161,7 +176,7 @@ export function addProps(kit) {
     const accent = i ? style.line : style.accent
     const color = '#' + accent.toString(16).padStart(6, '0')
     const neon = index === 2 ? 0x4affff : 0xffdb75
-    const art = unlit(canvas(1024, 256, (g) => muralArt(g, index, room.name, color)))
+    const art = unlit(canvas(1024, 256, (g) => muralArt(g, kit.location === 11 ? 0 : kit.location === 12 ? 3 : index, room.name, color)))
     const placard = kit.lit(canvas(768,128,g => {
       g.fillStyle = '#142135'
       g.fillRect(0,0,768,128)

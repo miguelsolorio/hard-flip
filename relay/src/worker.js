@@ -4,6 +4,8 @@ import { parsePose } from './protocol.js'
 const origins = new Set(['https://miguelsolorio.com', 'https://www.miguelsolorio.com'])
 const loopback = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/
 const roomSize = 8
+const parkCount = 14
+const directory = '/v1/presence'
 const expiry = 45_000
 
 export default {
@@ -11,16 +13,19 @@ export default {
     const url = new URL(request.url)
     if (request.method !== 'GET') return new Response(null, { status: 405 })
     if (url.pathname === '/health') return Response.json({ ok: true })
-    if (!/^\/v1\/parks\/(?:[0-9]|10)$/.test(url.pathname)) return new Response(null, { status: 404 })
-    if (!/^\?rider=[0-4]$/.test(url.search)) return new Response(null, { status: 400 })
+    const menu = url.pathname === directory
+    const park = /^\/v1\/parks\/(0|[1-9]\d?)$/.exec(url.pathname)
+    if (!menu && (!park || Number(park[1]) >= parkCount)) return new Response(null, { status: 404 })
+    if (menu ? url.search !== '' : !/^\?rider=[0-4]$/.test(url.search)) return new Response(null, { status: 400 })
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return new Response(null, { status: 426 })
     const origin = request.headers.get('Origin')
     if (!origins.has(origin) && !(env.LOCAL === 'true' && loopback.test(origin))) {
       return new Response(null, { status: 403 })
     }
-    const key = request.headers.get('CF-Connecting-IP') || 'unknown'
+    const ip = request.headers.get('CF-Connecting-IP') || 'unknown'
+    const key = menu ? 'menu:' + ip : ip
     if (!(await env.JOINS.limit({ key })).success) return new Response(null, { status: 429 })
-    const response = await env.PARKS.getByName(url.pathname).fetch(request)
+    const response = await env.PARKS.getByName('shared-parks').fetch(request)
     if (response.status !== 409) return response
     // Browsers hide rejected upgrade statuses. Signal "full" on a transient
     // socket outside the room so the rejection cannot prevent hibernation.
@@ -37,52 +42,88 @@ export class Park extends DurableObject {
     super(ctx, env)
     // A lone skater stays discoverable while the room sleeps, with no timers or storage writes.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'))
-    this.members = new Map()
-    for (const socket of ctx.getWebSockets()) {
+    // All bounded rooms share one directory. Each room has its own guest
+    // numbers, roster and pose broadcasts. Menu sockets never occupy a seat.
+    this.rooms = Array.from({ length: parkCount }, () => new Map())
+    this.roomFor = new Map()
+    for (const socket of ctx.getWebSockets('rider')) {
       const player = socket.deserializeAttachment()
-      if (player && socket.readyState === WebSocket.OPEN) this.members.set(socket, player)
+      if (socket.readyState === WebSocket.OPEN) {
+        const room = this.rooms[player.park]
+        this.roomFor.set(socket, room)
+        room.set(socket, player)
+      }
     }
   }
 
   fetch(request) {
+    const url = new URL(request.url)
     const now = Date.now()
-    this.prune(now)
-    if (this.members.size >= roomSize) return new Response(null, { status: 409 })
+    if (url.pathname === directory) {
+      const [client, server] = Object.values(new WebSocketPair())
+      this.ctx.acceptWebSocket(server, ['menu'])
+      this.snapshot(server, now)
+      return new Response(null, { status: 101, webSocket: client })
+    }
+    const park = Number(url.pathname.split('/').pop())
+    const room = this.rooms[park]
+    this.prune(room, now)
+    if (room.size >= roomSize) return new Response(null, { status: 409 })
     const [client, server] = Object.values(new WebSocketPair())
-    this.ctx.acceptWebSocket(server)
-    const taken = new Set(Array.from(this.members.values(), (player) => player.id))
+    this.ctx.acceptWebSocket(server, ['rider'])
+    const taken = new Set(Array.from(room.values(), (player) => player.id))
     let id = 1
     while (taken.has(id)) id++
-    const rider = Number(new URL(request.url).searchParams.get('rider'))
-    const player = { id, rider, seen: now, seq: -1, credits: 20 }
+    const rider = Number(url.searchParams.get('rider'))
+    const player = { park, id, rider, seen: now, seq: -1, credits: 20 }
     server.serializeAttachment(player)
-    this.members.set(server, player)
+    this.roomFor.set(server, room)
+    room.set(server, player)
     server.send(JSON.stringify({ type: 'welcome', id, poseVersion: 2 }))
-    this.roster()
+    this.roster(room)
     return new Response(null, { status: 101, webSocket: client })
   }
 
-  prune(now) {
-    const previous = this.members.size
+  counts() {
+    // Preserve the v1 count length for tabs opened before the park expansion.
+    const counts = this.rooms.map(room => room.size)
+    return JSON.stringify({ type:'presence', counts:counts.slice(0,11), extraCounts:counts.slice(11) })
+  }
+
+  snapshot(socket, now) {
+    socket.serializeAttachment({ refreshed: now })
+    for (const room of this.rooms) this.prune(room, now)
+    socket.send(this.counts())
+  }
+
+  prune(room, now) {
+    const previous = room.size
     // Only inspect stale sockets when there is traffic. A new arrival can always reclaim a dead slot.
-    for (const [socket, player] of this.members) {
-      if (socket.readyState !== WebSocket.OPEN) this.members.delete(socket)
-      else if (now - player.seen > expiry) {
+    for (const [socket, player] of room) {
+      if (socket.readyState === WebSocket.OPEN) {
+        if (now - player.seen <= expiry) continue
         const pong = this.ctx.getWebSocketAutoResponseTimestamp(socket)
-        if (!pong || now - pong.getTime() > expiry) {
-          this.members.delete(socket)
-          socket.close(4001, 'Idle')
-        }
+        if (pong && now - pong.getTime() <= expiry) continue
+        socket.close(4001, 'Idle')
       }
+      this.roomFor.delete(socket)
+      room.delete(socket)
     }
     // Announce departures before reusing any guest number, even for an identical rider.
-    if (this.members.size !== previous) this.roster()
+    if (room.size !== previous) this.roster(room)
   }
 
   webSocketMessage(socket, message) {
     const now = Date.now()
-    this.prune(now)
-    const player = this.members.get(socket)
+    const room = this.roomFor.get(socket)
+    if (!room) {
+      if (message === 'counts' && this.ctx.getTags(socket).includes('menu') &&
+          now - socket.deserializeAttachment().refreshed >= 10000) return this.snapshot(socket, now)
+      socket.close(1008, 'Read only')
+      return
+    }
+    this.prune(room, now)
+    const player = room.get(socket)
     if (!player) return
     // Allow brief bursts after a network stall or new arrivals, then refill at 12 frames/s.
     player.credits = Math.min(20, player.credits + Math.max(0, now - player.seen) * 0.012) - 1
@@ -95,23 +136,29 @@ export class Park extends DurableObject {
     player.seen = now
     player.seq = frame.seq
     socket.serializeAttachment(player)
-    if (this.members.size > 1) this.broadcast({ ...frame, id: player.id }, socket)
+    if (room.size > 1) this.broadcast(room, { ...frame, id: player.id }, socket)
   }
 
-  roster() {
-    const players = Array.from(this.members.values(), ({ id, rider }) => ({ id, rider }))
-    this.broadcast({ type: 'roster', players })
+  roster(room) {
+    const players = Array.from(room.values(), ({ id, rider }) => ({ id, rider }))
+    this.broadcast(room, { type: 'roster', players })
+    const counts = this.counts()
+    for (const socket of this.ctx.getWebSockets('menu')) {
+      if (socket.readyState === WebSocket.OPEN) socket.send(counts)
+    }
   }
 
-  broadcast(packet, except) {
+  broadcast(room, packet, except) {
     const data = JSON.stringify(packet)
-    for (const socket of this.members.keys()) {
+    for (const socket of room.keys()) {
       if (socket !== except && socket.readyState === WebSocket.OPEN) socket.send(data)
     }
   }
 
   leave(socket) {
-    if (this.members.delete(socket)) this.roster()
+    const room = this.roomFor.get(socket)
+    this.roomFor.delete(socket)
+    if (room?.delete(socket)) this.roster(room)
   }
 
   webSocketClose(socket, code, reason) {

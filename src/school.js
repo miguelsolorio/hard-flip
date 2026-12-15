@@ -1,3 +1,4 @@
+import { schoolHawks } from './schoolHawks.js'
 import { roofTiles } from './roofTiles.js'
 import { coachwork } from './vehicles.js'
 
@@ -239,6 +240,7 @@ export function school(kit) {
     poly([[s * 3.6, 23.08, -52.35], [s * 3.6, 23.08, -47.65], [0, 26.6, -50]], navy)
   }
   rod([0, 26.4, -50], [0, 28.5, -50], 0.095, gold, metal)
+  schoolHawks(kit)
   // Homecoming pennants hang between the clock walk and the two roofs.
   // Keep even the bottom of the cable high above a charged stair pop.
   function bunting(a, b, count, sag) {

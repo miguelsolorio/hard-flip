@@ -12,6 +12,9 @@ export const issues = [
   ['Needle drop', 'Side A', 12, 'Catch the moving tonearm to the right of the record label.'],
   ['Final cut', 'Centerfold', 12, 'Push up the center fold and tear through your cover.'],
   ['Liftoff', 'Ignition', 22, 'Ride the pulse pad to the next floor and land.'],
+  ['Slipstream', 'Manta Run', 12, 'Grind up to the crest of the glowing rail and bank your line.'],
+  ['First light', 'Dawn Patrol', 12, 'Push up the striped ramp and sail through the gold ring.'],
+  ['Extra ball', 'Jackpot', 12, 'Push straight over all three numbered lights and land the launch.'],
 ]
 export const rooms = ['Riptide','Pirate Radio','Afterglow','Detention','Night Shift','Record Shop']
 export function earnsIssue(i, park, s) {
@@ -58,7 +61,11 @@ export function darkroom() {
     develop() { if (negatives.every(Boolean)) write('echo','1') },
     collect(i) { negatives[i] = true; write('negative'+i, '1') },
     shift(i) { shifts[i-3] = true; write('shift'+i,'1') },
-    publish(i, data) { covers[i] = data; write('cover'+i, data) },
+    publish(i, data) {
+      covers[i] = data
+      write('cover'+i, data)
+      return !pending.has('cover'+i)
+    },
     locked(row, id) {
       if (row === 1 && id === 9 && !press.foldout) return 'Print issues 01–06'
       if (row === 0 && id === 3 && !press.luz) return 'Finish both night shifts'
@@ -81,7 +88,7 @@ export function crop(g, src, x, y, w, h) {
   g.drawImage(src, (src.width-w/scale)/2, (src.height-h/scale)/2, w/scale, h/scale, x, y, w, h)
 }
 
-const colors = ['#f9fa62','#ff7239','#42fff8','#ffcb42','#ff683e','#d2ff77','#ff82ba','#ffd659','#53ffd9','#ff8862','#69faff']
+const colors = ['#f9fa62','#ff7239','#42fff8','#ffcb42','#ff683e','#d2ff77','#ff82ba','#ffd659','#53ffd9','#ff8862','#69faff','#64ffe2','#ffbc40','#ffe551']
 export function printIssue(src, i, rider, park) {
   const g = canvas2D(600,800)
   crop(g,src,0,0,600,800)
@@ -141,7 +148,7 @@ export function printIssue(src, i, rider, park) {
   g.restore()
   g.save()
   g.translate(23,685)
-  g.rotate([-.07,.035,-.055,.025,-.08,-.045,-.065,0,0,-.015][i])
+  g.rotate([-.07,.035,-.055,.025,-.08,-.045,-.065,0,0,-.015][i] ?? -.045)
   type(issues[i][0],0,0,'77px "Permanent Marker"',ink,540)
   g.restore()
   type(rider+'  /  '+issues[i][1],23,756,'43px Anton','#fff',452)

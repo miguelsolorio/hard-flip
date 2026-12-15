@@ -42,7 +42,7 @@ export function bindRider(scene, index, prepared = false, closeUp = true) {
   mesh.frustumCulled = false
   mesh.castShadow = mesh.receiveShadow = true
   if (!prepared) prepareMesh(mesh, index)
-  if (closeUp && index !== 4) groom(mesh, baseRig(index))
+  if (closeUp && index !== 4) groom(mesh, baseRig(index), index === 3)
   const gear = index === 3 ? shiftGear(bones) : null
   const length = (a, b) => bind[a].distanceTo(bind[b])
   const armWidth = bind.armL.x

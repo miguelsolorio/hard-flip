@@ -8,29 +8,50 @@ export function createFilmer({park, camera, game, skater, pool, player, renderer
   const frames = []
   const lens = camera.clone()
   const s = game.state
-  let partner, take, timer = 0, ghostFrame, synced, lastMatched, frozen
+  let partner, take, timer = 0, cursor = 0, ghostFrame, synced, lastMatched, frozen, due
+  const qa = new T.Quaternion(), qb = new T.Quaternion()
   let fish, frameTexture
   function pose(actor, f, dt = 0) {
     actor.root.position.set(f.x,f.y,f.z)
     actor.root.quaternion.fromArray(f.q)
-    actor.update(dt,f.p)
+    if (f.rig && actor.applyRig) actor.applyRig(f.rig)
+    else actor.update(dt,f.p)
   }
   function stop() {
     take = ghostFrame = synced = null
     if (partner) partner.root.visible = false
+    skater.layer?.(0)
+  }
+  function layers(eye) {
+    if (!skater.layer) return
+    // Each translucent Echo must finish its color pass before the nearer
+    // skater writes depth, or its silhouette cuts a hole in the other rider.
+    const first = partner?.root.visible &&
+      partner.root.position.distanceToSquared(eye) > skater.root.position.distanceToSquared(eye)
+    skater.layer(first ? 3 : 0)
+    partner?.layer?.(first ? 0 : 3)
   }
   function record() {
     const f = game.localPose()
-    if (f.epoch !== frames.at(-1)?.epoch) frames.length = 0
-    if (s.time - (frames.at(-1)?.p.time ?? -1) < 1/60 - .001) return
+    if (f.epoch !== frames.at(-1)?.epoch) {
+      frames.length = 0
+      due = s.time
+    }
+    // Keep fractional phase at 75 and 144 Hz. A slow display still records
+    // at most once per drawn frame, without building up a catch-up queue.
+    if (s.time + 1e-7 < due) return
+    due = Math.max(due + 1/60, s.time)
+    sample(f)
+    frames.push(f)
+    while (frames[0].p.time < s.time-15) frames.shift()
+  }
+  function sample(f) {
     f.yaw = s.yaw
     f.eye = camera.position.clone()
     f.rotation = camera.quaternion.clone()
     f.fov = camera.fov
-    f.set = park.getFrame?.()
+    captureScene(f)
     f.partner = ghostFrame ? {...ghostFrame,partner:null} : null
-    frames.push(f)
-    while (frames[0].p.time < s.time-15) frames.shift()
   }
   function follow(dt) {
     if (!take) return
@@ -39,11 +60,21 @@ export function createFilmer({park, camera, game, skater, pool, player, renderer
     if (elapsed > take.at(-1).p.time) {
       take = ghostFrame = null
       partner.root.visible = false
+      skater.layer?.(0)
       return
     }
-    ghostFrame = take.find(f => f.p.time >= elapsed)
+    while (cursor < take.length-1 && take[cursor+1].p.time <= elapsed + 1e-7) cursor++
+    const a = take[cursor], b = take[cursor+1]
+    ghostFrame = a
+    if (b && elapsed - a.p.time > 1e-7) {
+      const t = (elapsed-a.p.time)/(b.p.time-a.p.time)
+      const {lerp} = T.MathUtils
+      ghostFrame = {...a, x:lerp(a.x,b.x,t), y:lerp(a.y,b.y,t), z:lerp(a.z,b.z,t),
+        q:qa.fromArray(a.q).slerp(qb.fromArray(b.q),t).toArray()}
+    }
     pose(partner, ghostFrame,dt)
     partner.root.visible = true
+    layers(camera.position)
     const dist = Math.hypot(s.x-ghostFrame.x,s.y-ghostFrame.y,s.z-ghostFrame.z)
     const trick = ghostFrame.p.trick
     if (!trick) lastMatched = ''
@@ -59,30 +90,49 @@ export function createFilmer({park, camera, game, skater, pool, player, renderer
     s.score += 750
     event('doubles',{points:750})
   }
+  function captureScene(f) {
+    f.set = park.getFrame?.()
+    f.rig = skater.captureRig?.()
+    // On a grind the rig can be offset from the rail contact. Preserve the
+    // live shadow, including cross-slope, foot plant and exact light anchor.
+    const {lift,manual,plant} = shadow.material.uniforms
+    f.contact = {
+      x:s.x, y:s.y, z:s.z, visible:shadow.visible, position:shadow.position.clone(),
+      rotation:shadow.quaternion.clone(), lift:lift.value, manual:manual.value, plant:plant.value.clone(),
+    }
+  }
+  function restoreScene(f) {
+    park.setFrame?.(f.set)
+    park.focusLights(f.contact)
+    pose(skater,f)
+    const c = f.contact
+    shadow.visible = c.visible
+    shadow.position.copy(c.position)
+    shadow.quaternion.copy(c.rotation)
+    const {lift,manual,plant} = shadow.material.uniforms
+    lift.value = c.lift
+    manual.value = c.manual
+    plant.value.copy(c.plant)
+  }
   function enter() {
     frozen = game.localPose()
-    frozen.set = park.getFrame?.()
-    frozen.shadow = shadow.visible
-    frozen.position = shadow.position.clone()
-    frozen.rotation = shadow.quaternion.clone()
-    const {lift,manual,plant} = shadow.material.uniforms
-    frozen.contact = [lift.value,manual.value,plant.value.clone()]
+    sample(frozen)
+    if (frozen.p.time > (frames.at(-1)?.p.time ?? -1)) frames.push(frozen)
   }
   function leave() {
-    pose(skater, frozen)
+    if (frameTexture) {
+      fish.material.uniforms.image.value = null
+      frameTexture.dispose()
+      frameTexture = null
+    }
+    if (frames.at(-1) === frozen) frames.pop()
+    restoreScene(frozen)
     if (partner) {
       partner.root.visible = !!ghostFrame
       if (ghostFrame) pose(partner, ghostFrame)
     }
-    park.setFrame?.(frozen.set)
-    shadow.visible = frozen.shadow
-    shadow.position.copy(frozen.position)
-    shadow.quaternion.copy(frozen.rotation)
-    const {lift,manual,plant} = shadow.material.uniforms
-    lift.value = frozen.contact[0]
-    manual.value = frozen.contact[1]
-    plant.value.copy(frozen.contact[2])
     frozen = null
+    layers(camera.position)
     park.props.cutaway(s,camera.position)
   }
   function distort() {
@@ -115,21 +165,7 @@ export function createFilmer({park, camera, game, skater, pool, player, renderer
   }
   function show(i, view, still = false) {
     const f = frames[i]
-    park.setFrame?.(f.set)
-    // Rebuild Echo’s fading exposures by running a short history in order,
-    // even when the playhead jumps backward.
-    if (player === 4) {
-      let start = i
-      while (start>0 && f.p.time-frames[start-1].p.time < .75 && i-start<46) start--
-      for (let n=start;n<=i;n++)
-        pose(skater,frames[n],n===start ? 0 : Math.min(.17,frames[n].p.time-frames[n-1].p.time))
-    } else pose(skater,f)
-    shadow.visible = !['wallride','loop','bail'].includes(f.p.mode)
-    shadow.position.set(f.x,park.heightAt(f.x,f.z)+.024,f.z)
-    shadow.rotation.set(f.p.slope,-f.yaw,0,'YXZ')
-    shadow.material.uniforms.lift.value = Math.max(0,f.y-shadow.position.y)
-    shadow.material.uniforms.manual.value = f.p.mode==='manual' ? (f.p.trick==='Nose Manual'?-1:1) : 0
-    shadow.material.uniforms.plant.value.set(0,0,0)
+    restoreScene(f)
     if (partner) {
       partner.root.visible = !!f.partner
       if (f.partner) pose(partner,f.partner)
@@ -151,7 +187,8 @@ export function createFilmer({park, camera, game, skater, pool, player, renderer
       lens.fov = [0,95,48,61][view]
     }
     lens.updateProjectionMatrix()
-    park.props.cutaway(f,lens.position)
+    layers(lens.position)
+    park.props.cutaway(f.contact,lens.position)
     draw(lens,still)
     if (view === 1) distort()
     return renderer.domElement
@@ -160,8 +197,9 @@ export function createFilmer({park, camera, game, skater, pool, player, renderer
     const start = frames.findIndex(f=> f.p.mode==='ride')
     if (start < 0 || s.time - frames[start].p.time < .65) return false
     if (!partner) {
-      const model = await pool.acquire(player)
-      if (!model) return false
+      // Echo's doubles take carries the same recorded wheel path and negatives.
+      const model = await pool.acquire(player, player === 4)
+      if (!model) return null
       partner = createSkater(player,model)
       partner.root.traverse(o=>{
         if (!o.isMesh) return
@@ -177,7 +215,7 @@ export function createFilmer({park, camera, game, skater, pool, player, renderer
     stop()
     take = clip
     lastMatched = ''
-    timer = 0
+    timer = cursor = 0
     const f = take[0]
     // Start in a parallel lane on flat ground. Preserve the recorded start
     // when a curb, wall, height change or park edge blocks either side.
@@ -205,7 +243,7 @@ export function createFilmer({park, camera, game, skater, pool, player, renderer
     fish?.material.dispose()
   }
   record()
-  return { frames, record, follow, bank, enter, leave, show, doubles, stop, dispose,
+  return { frames, record, follow, bank, enter, leave, show, doubles, stop, dispose, layers,
     get active() { return !!take } }
 }
 
@@ -218,6 +256,7 @@ export function download(src, name) {
 
 export function openFilmer(engine, resume, free, replace) {
   const film = engine.film
+  film.enter()
   const frames = film.frames
   const hud = document.getElementById('hud')
   const bar = document.createElement('div')
@@ -290,21 +329,25 @@ export function openFilmer(engine, resume, free, replace) {
   }
   if (replace) buttons[4].onclick = () => {
     pause()
-    replace(draw(true))
-    status.textContent = 'Cover updated'
+    status.textContent = replace(draw(true)) ? 'Cover updated' : 'Temporary cover · Save before leaving'
   }
   if (free) buttons.at(-2).onclick = async () => {
     busy = true
     bar.inert = true
     pause()
-    if (await film.doubles()) return close(true)
-    busy = bar.inert = false
-    status.textContent = 'Record at least a second starting on the ground'
+    try {
+      const joined = await film.doubles()
+      if (joined) return close(true)
+      status.textContent = joined === false ? 'Record at least a second starting on the ground' : 'Couldn’t load partner'
+    } catch {
+      status.textContent = 'Couldn’t load partner'
+    } finally {
+      busy = bar.inert = false
+    }
   }
   buttons.at(-1).onclick = () => close()
   range.oninput = () => { pause(); draw() }
   window.addEventListener('resize',repaint)
-  film.enter()
   draw()
   // A tap steps one captured frame. Holding a direction seeks by elapsed
   // replay time, so lower capture rates do not change the scrub speed.

@@ -1,3 +1,4 @@
+import { deckPrint, gripCuts, isDeckPrint } from './deckArt.js'
 import { baseRig, silverTrail } from './riderAfterHours.js'
 import { footPlant, pushWeight } from './stride.js'
 import { sculptFace } from './riderFace.js'
@@ -315,25 +316,20 @@ function skin(g, geo, map) {
   g.add(m)
   return m
 }
-function screenPrint(color, accent, index, deck = false) {
+function screenPrint(color, accent, index) {
   const canvas = document.createElement('canvas')
   canvas.width = 1024
   canvas.height = 512
   const ctx = canvas.getContext('2d')
   ctx.fillStyle = '#' + new T.Color(color).getHexString()
   ctx.fillRect(0, 0, 1024, 512)
-  ctx.translate(512, deck ? 256 : 242)
-  if (deck) ctx.rotate(PI / 2)
-  ctx.scale(deck ? 1.85 : 1, deck ? 2.5 : 1)
+  ctx.translate(512, 242)
   const paper = '#fff8df',
     black = '#141318',
     pop = '#' + new T.Color(accent).getHexString()
   function draw(c, d) {
     ctx.fillStyle = c
     ctx.fill(new Path2D(d))
-  }
-  if (deck) {
-    for (let i = -180; i < 180; i += 35) draw(black, 'M-150 ' + i + ' l320 -80 0 14 -320 80Z')
   }
   // Each character has their own weathered silkscreen.
   if (index === 3 || index === 4) {
@@ -358,7 +354,7 @@ function screenPrint(color, accent, index, deck = false) {
       }
       ctx.globalAlpha = 1
     }
-  } else if (index === 1 && !deck) {
+  } else if (index === 1) {
     ctx.rotate(-0.13)
     ctx.strokeStyle = paper
     ctx.lineWidth = 5
@@ -375,7 +371,7 @@ function screenPrint(color, accent, index, deck = false) {
     ctx.textAlign = 'center'
     ctx.font = '900 italic 82px Arial,sans-serif'
     ctx.fillText('NOVA', 0, 22)
-  } else if (index === 2 && !deck) {
+  } else if (index === 2) {
     ctx.translate(0, 44)
     ctx.rotate(-0.12)
     for (let i = -1; i <= 1; i++) {
@@ -397,7 +393,7 @@ function screenPrint(color, accent, index, deck = false) {
     }
     draw(black, 'M-88 -11 Q-93 -98 0 -99 Q94 -100 88 -8 L74 44 49 54 47 90 -42 90 -48 55 -77 41Z')
     draw(
-      deck ? pop : paper,
+      paper,
       'M-77 -9 Q-80 -84 0 -85 Q81 -86 77 -7 L62 36 37 44 34 78 15 78 11 54 9 78 -9 78 -11 53 -15 78 -33 78 -36 45 -64 36Z',
     )
     draw(
@@ -413,23 +409,21 @@ function screenPrint(color, accent, index, deck = false) {
   ctx.resetTransform()
   let seed = 31
   const rand = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296
-  if (!deck) {
-    ctx.fillStyle = '#05000077'
-    ctx.fillRect(0, 495, 1024, 3)
-    ctx.setLineDash([5, 4])
-    ctx.lineWidth = 1
-    ctx.strokeStyle = '#ffffff55'
-    for (const y of [492, 499]) {
-      ctx.beginPath()
-      ctx.moveTo(0, y)
-      ctx.lineTo(canvas.width, y)
-      ctx.stroke()
-    }
+  ctx.fillStyle = '#05000077'
+  ctx.fillRect(0, 495, 1024, 3)
+  ctx.setLineDash([5, 4])
+  ctx.lineWidth = 1
+  ctx.strokeStyle = '#ffffff55'
+  for (const y of [492, 499]) {
+    ctx.beginPath()
+    ctx.moveTo(0, y)
+    ctx.lineTo(canvas.width, y)
+    ctx.stroke()
   }
   const pigment = '#' + new T.Color(color).getHexString()
   for (let j = 0; j < 17000; j++) {
     ctx.fillStyle = j % 4 === 0 ? pigment : rand() > 0.5 ? '#ffeedd17' : '#00000021'
-    ctx.fillRect(rand() * 1024, rand() * 512, 1 + rand() * (deck ? 13 : 3), 1 + rand() * 2)
+    ctx.fillRect(rand() * 1024, rand() * 512, 1 + rand() * 3, 1 + rand() * 2)
   }
   const map = new T.CanvasTexture(canvas)
   map.colorSpace = T.SRGBColorSpace
@@ -451,10 +445,18 @@ function buildDeck(g, c, index) {
       if (i * j) idx.push(k - 10, k - 9, k, k - 10, k, k - 1)
     }
   }
-  if (typeof document !== 'undefined') skin(g, panels(p, uv, idx), screenPrint(c.deck, c.accent, index, true))
+  if (typeof document !== 'undefined') skin(g, panels(p, uv, idx), deckPrint(index,c.deck))
   else part(g, panels(p, uv, idx), c.deck)
   g.finish = 'grip'
   part(g, panels(p, uv, idx.slice().reverse()).translate(0, 0.015, 0), 0x24252a)
+  gripCuts(index, c.accent, 0xe8d4ab, (tint, points) => {
+    const outline = points.map(([x,z]) => new T.Vector2(x/1000,-z/1000))
+    const cut = new T.ShapeGeometry(new T.Shape(outline)).rotateX(-PI/2)
+    const pos = cut.attributes.position
+    for (let j=0; j<pos.count; j++) pos.setY(j,.1054+.44*pos.getX(j)**2)
+    cut.computeVertexNormals()
+    part(g,cut,tint)
+  })
   g.finish = 'paint'
   for (const s of [-1, 1]) {
     const edge = []
@@ -466,7 +468,7 @@ function buildDeck(g, c, index) {
     // concavity, including the taper at the nose and tail.
     const veneers = [
       [-0.007, -0.003, 0xb87844],
-      [-0.003, 0.0005, 0x64372a],
+      [-0.003, 0.0005, c.accent],
       [0.0005, 0.005, 0xe4ad71],
       [0.005, 0.008, 0x302d2b],
     ]
@@ -1387,6 +1389,47 @@ export function createSkater(persona = 0, model = null) {
     velocity.addScaledVector(temp, -rate).multiplyScalar(decay)
     return delta.add(temp).multiplyScalar(decay).add(target)
   }
+  // Store the solved joints for Pocket Filmer. Re-solving the inputs on a
+  // seek would skip the damped shoulder, wrist, hip and balance motion.
+  const joints = [supportFrame, axis, body, head]
+  for (const {leg, arm} of sides) joints.push(leg.upper, leg.lower, leg.foot, arm.upper, arm.lower, arm.hand)
+  if (ponytail) joints.push(ponytail)
+  let lastDrive
+  function captureRig() {
+    if (!lastDrive) return
+    const data = new Float64Array(joints.length * 8 + sides.length * 4)
+    let i = 0
+    for (const joint of joints) {
+      joint.position.toArray(data, i)
+      joint.quaternion.toArray(data, i + 3)
+      data[i + 7] = joint.scale.y
+      i += 8
+    }
+    for (const {ankle, arm} of sides) {
+      ankle.toArray(data, i)
+      data[i + 3] = arm.curl[0]
+      i += 4
+    }
+    return {data, drive:lastDrive, trail:echo?.capture()}
+  }
+  function applyRig({data, drive, trail}) {
+    let i = 0
+    for (const joint of joints) {
+      joint.position.fromArray(data, i)
+      joint.quaternion.fromArray(data, i + 3)
+      joint.scale.y = data[i + 7]
+      i += 8
+    }
+    for (const side of sides) {
+      side.ankle ??= V()
+      side.ankle.fromArray(data, i)
+      side.arm.curl[0] = data[i + 3]
+      i += 4
+    }
+    model.drive({body, head, sides, ...drive})
+    model.gear?.(drive.clock, drive.push, drive.turn, drive.peak)
+    if (trail) echo?.update(0, 0, false, trail)
+  }
   function update(dt = 0, p = {}) {
     clock = p.time ?? clock + dt
     const { mode = 'ride', turn = 0, crouch = 0, landing = 0, trick = '', push = 0 } = p
@@ -1428,7 +1471,9 @@ export function createSkater(persona = 0, model = null) {
       ? smoothStep(progress / .103) * smoothStep((.292 - progress) / .059)
       : 0
     const spinOut = trick === 'Afterimage' ? smoothStep(progress) : 0
-    supportFrame.rotation.y = spinOut * TAU
+    // A restored quaternion can decompose to equivalent nonzero X/Z angles.
+    // This pivot is pure yaw, including the first live tick after a seek.
+    supportFrame.rotation.set(0, spinOut * TAU, 0)
     const dip = grab && Math.abs(grab[1]) > 0.1 ? hold : 0
     // Keep the midair balance reflex independent of the impact clock. The
     // leading shoulder reaches first, then the hips take the load on contact.
@@ -1956,9 +2001,10 @@ export function createSkater(persona = 0, model = null) {
       }
       if (dt) arm.hand.quaternion.copy(previous.rotateTowards(arm.hand.quaternion, dt * (catchDeck ? 43 : 21)))
     }
+    if (model) lastDrive = {pelvis, hipTilt, breath, clock, push:drive, turn, peak}
     model?.drive({ body, head, sides, pelvis, hipTilt, breath })
     model?.gear?.(clock, drive, turn, peak)
-    echo?.(dt, progress, trick === 'Afterimage')
+    echo?.update(dt, progress, trick === 'Afterimage')
   }
   function dispose() {
     root.removeFromParent()
@@ -1970,7 +2016,7 @@ export function createSkater(persona = 0, model = null) {
     })
     const textures = new Set()
     for (const m of materials) {
-      for (const t of Object.values(m)) if (t?.isTexture && !model?.shared?.has(t)) textures.add(t)
+      for (const t of Object.values(m)) if (t?.isTexture && !model?.shared?.has(t) && !isDeckPrint(t)) textures.add(t)
       m.dispose()
     }
     for (const t of textures) {
@@ -1979,5 +2025,6 @@ export function createSkater(persona = 0, model = null) {
     }
   }
   update()
-  return { root, update, dispose, get switched() { return switched }, rig: { body, head, sides, axis } }
+  return { root, update, dispose, captureRig: model && captureRig, applyRig: model && applyRig, layer: echo?.layer,
+    get switched() { return switched }, rig: { body, head, sides, axis } }
 }

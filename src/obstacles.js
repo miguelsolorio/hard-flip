@@ -136,7 +136,13 @@ export function createObstacles(park) {
         // for the leading hand as the board turns along a tall wall.
         const margin = s.mode === 'air' && h - s.y > 1.3 ? armReach : radius
         if (max(dx, dz) >= margin) continue
-        if (dx > 0 && dz > 0) {
+        if (shape.radius) {
+          const distance = hypot(u,v)
+          depth = shape.radius + margin - distance
+          if (depth <= 0) continue
+          nx = distance ? u/distance : 1
+          nz = distance ? v/distance : 0
+        } else if (dx > 0 && dz > 0) {
           // Round the clearance at exposed corners so a glancing board
           // can keep moving along the adjacent face.
           const distance = hypot(dx, dz)
@@ -155,7 +161,7 @@ export function createObstacles(park) {
       if (!best || best.guide || depth > best.depth) {
         const turn = shape.table && nz ? sign(x - shape.table.x) || 1 : 0
         const wall = shape.h - s.y > 1.3
-        best = { nx, nz, depth, turn, wall }
+        best = { nx, nz, depth, turn, wall, onBump: shape.onBump }
       }
     }
     return best || (hop ? { hop } : undefined)
@@ -163,14 +169,29 @@ export function createObstacles(park) {
   // Sweep the chase boom from the rider outwards. Check only tall solids
   // that can approach the lens. The room cutaway handles shed walls.
   const blockers = (park.solids || []).filter(b => b.h > 1.5)
-  function cameraLimit(s, dx, dz) {
+  function cameraLimit(s, dx, dz, ignoreBumpers = false) {
     let limit = 1
     const ix = 1 / (dx || 1e-9), iz = 1 / (dz || 1e-9)
     for (const b of blockers) {
+      if (ignoreBumpers && b.onBump && b.radius) continue
       if (b.h < s.y + 1.22) continue
       const u = b.x - s.x, v = b.z - s.z
       const w = b.w * 0.5 + 0.25, d = b.d * 0.5 + 0.25
       if (abs(u) > w + abs(dx) || abs(v) > d + abs(dz)) continue
+      if (b.radius) {
+        // First intersection of the horizontal camera boom and the drum.
+        const length2 = dx*dx + dz*dz
+        const along = u*dx + v*dz
+        const cross = u*dz - v*dx
+        const disc = (b.radius+.25)**2 * length2 - cross*cross
+        if (disc < 0 || !length2) continue
+        if (along <= 0) continue
+        // A boom aimed into the housing can start in the padded margin.
+        // Stay tucked until it clears the lip, but allow an outward view.
+        const start = max(0, (along - Math.sqrt(disc)) / length2)
+        if (start < limit && s.y + 1.06 + start*.92 < b.h+.25) limit = start
+        continue
+      }
       const x0 = (u - w) * ix, x1 = (u + w) * ix
       const z0 = (v - d) * iz, z1 = (v + d) * iz
       const start = max(min(x0, x1), min(z0, z1))

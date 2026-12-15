@@ -60,12 +60,13 @@ export function createGame(park, skater, camera, skaterIndex = 0, onEvent = () =
   }
   const s = state
   const parkActions = { add, bail, jump, resetPosition, onEvent }
+  const drums = park.solids?.filter(b => b.onBump && b.radius) || []
   let cameraScale = 1, reducedMotion = false, anticipation = 0, cameraReach = 1
   let wallRide, wallCooldown, leavingWall, darkslide, wantDarkslide, vaultLaunch
   let wallLensX = 0, wallLensZ = 0
   const transfers = new Set(park.walls?.map(w => w.transfer).filter(Boolean))
   // Long straight building faces and murals share a side-on ride surface.
-  const walls = [...(park.walls || []), ...(park.solids || []).filter((w) => w.h >= 2.6 && max(w.w, w.d) >= 5)]
+  const walls = [...(park.walls || []), ...(park.solids || []).filter((w) => !w.radius && w.h >= 2.6 && max(w.w, w.d) >= 5)]
 
   // Save an approach, never a score, inventory, pending input or active trick.
   function setMarker() {
@@ -796,7 +797,9 @@ export function createGame(park, skater, camera, skaterIndex = 0, onEvent = () =
       }
       if (bumpDelay <= 0 && (guide || approach > 0.01)) {
         const force = guide || approach <= 0.55 ? 0.16 : approach
-        s.speed *= 1 - 0.46 * force
+        // A sprung bumper deflects along the tangent with less speed loss.
+        hit.onBump?.()
+        s.speed *= 1 - (hit.onBump ? .16 : .46) * force
         impactAge = pushCycle = 0
         impact = force
         onEvent('bump', {})
@@ -1167,7 +1170,10 @@ export function createGame(park, skater, camera, skaterIndex = 0, onEvent = () =
       return
     }
     // Follow travel independently of the board's spin. Orbit along the lip on vert.
-    cameraYaw += angle(s.yaw - cameraYaw) * (1 - Math.exp(-dt * (vert ? 6.5 : 9.6)))
+    const follow = angle(s.yaw - cameraYaw) * (1 - Math.exp(-dt * (vert ? 6.5 : 9.6)))
+    // A head-on spring hit can reverse travel instantly. Limit the orbit
+    // in reduced motion, especially with a long portrait camera boom.
+    cameraYaw += drums.length && reducedMotion ? clamp(follow, -4 * dt, 4 * dt) : follow
     cameraY = smooth(cameraY, air ? subjectY - min(0.48, clearance * 0.21) : subjectY, 12, dt)
     const portrait = clamp(1 - camera.aspect, 0, 0.6)
     // Anticipate a drop from the approaching lip. During flight pitch toward
@@ -1196,14 +1202,23 @@ export function createGame(park, skater, camera, skaterIndex = 0, onEvent = () =
       offsetZ += correction * lensZ
     }
     const room = max(1.72 / range, obstacles.cameraLimit(s, offsetX, offsetZ))
-    cameraReach = min(room, smooth(cameraReach, room, 5.5, dt))
+    cameraReach = drums.length
+      ? smooth(cameraReach, room, room < cameraReach ? 13 : 6, dt)
+      : min(room, smooth(cameraReach, room, 5.5, dt))
+    // Only the bumper housings can safely fade around the lens. A post
+    // behind one must still stop the camera immediately during the ease.
+    if (drums.length && cameraReach > room)
+      cameraReach = min(cameraReach, max(1.72 / range, obstacles.cameraLimit(s, offsetX, offsetZ, true)))
     const cx = s.x + offsetX * cameraReach
     const cz = s.z + offsetZ * cameraReach
     const outside = min(cx - bounds.minX, bounds.maxX - cx, cz - bounds.minZ, bounds.maxZ - cz)
+    // The cutaway hides the part of the spring housing in front of the
+    // rider, so its moving crown need not lift the camera four metres.
+    const underCap = drums.length && drums.some(b => Math.hypot(cx-b.x,cz-b.z) < b.radius+.03)
     const desired = max(
       1.77 + 0.76 * portrait + 0.86 * anticipation +
         (reducedMotion ? 0.29 : 0.036 * s.speed - 0.16 * s.charge - 0.119 * landing),
-      heightAt(clamp(cx, bounds.minX, bounds.maxX), clamp(cz, bounds.minZ, bounds.maxZ)) + 1.75 - cameraY,
+      underCap ? 0 : heightAt(clamp(cx, bounds.minX, bounds.maxX), clamp(cz, bounds.minZ, bounds.maxZ)) + 1.75 - cameraY,
       3.75 - cameraY - clamp(outside, 0, 2),
     )
     cameraHeight = smooth(cameraHeight, desired, 10, dt)
@@ -1221,10 +1236,12 @@ export function createGame(park, skater, camera, skaterIndex = 0, onEvent = () =
     park.props?.cutaway(s, camera.position)
     const banked = clamp((abs(bank) - 0.96) / 0.52, 0, 1)
     const targetY = cameraY * 0.26 + subjectY * 0.74 - 0.39 * banked
+    // Ease the aim back to the rider as a bumper rebound shortens the boom.
+    const leadDistance = drums.length ? 2.04 * clamp((cameraReach - .58) / .42, 0, 1) : 2.04
     camera.lookAt(
-      s.x + sin(cameraYaw) * 2.04,
+      s.x + sin(cameraYaw) * leadDistance,
       targetY + 1.027 + climb - (reducedMotion ? 0 : 0.136 * s.charge + 0.47 * anticipation),
-      s.z - cos(cameraYaw) * 2.04,
+      s.z - cos(cameraYaw) * leadDistance,
     )
     if (!reducedMotion && s.mode === 'ride') camera.rotateZ(-turn * 0.031 * min(1, s.speed / 9))
     const fov = (reducedMotion ? 62 : 57.5 + 0.52 * s.speed) + portrait * 21

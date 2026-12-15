@@ -5,14 +5,39 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 // joint layouts, so existing shoulder, braid and ankle correction still apply.
 export const baseRig = (index) => (index === 3 ? 1 : index === 4 ? 2 : index)
 
+// The ponytail sits off-centre. A high U-shaped cut in the sweatband
+// lets it swing through the cap. Angles start on the rear centre line.
+const capOffset = [-0.002, 0.196, 0.001]
+const capRadii = new T.Vector3(0.108, 0.121, 0.149)
+function capEdge(angle) {
+  const s = T.MathUtils.smoothstep(Math.abs(angle - 0.84), 0.117, 0.512)
+  return 0.773 + 1.056 * s
+}
+
 export function tailorLuz(mesh) {
   const points = mesh.geometry.attributes.position
+  const head = mesh.skeleton.bones.findIndex((b) => b.name === 'head')
+  const center = new T.Vector3(...capOffset).applyMatrix4(mesh.skeleton.boneInverses[head].clone().invert())
+  const root = new T.Vector3()
   const falloff = (a, b) => Math.exp(-((a * a) / (b * b)))
   for (let i = 0; i < points.count; i++) {
     const x = points.getX(i),
       y = points.getY(i),
       z = points.getZ(i)
-    if (y > 1.445 && y < 1.615 && z > 0.032) {
+    if (y > 1.604 && z < 0.016) {
+      // Set the roots under the crown in the unposed scan. Leave the hair
+      // below the opening free to swing with its original skin weights.
+      root.set(x, y, z).sub(center).divide(capRadii)
+      const radius = root.length()
+      if (radius > 0.926) {
+        const bound = capEdge(Math.atan2(root.x, -root.z))
+        const t = Math.acos(root.y / radius)
+        const tuck = 1 - T.MathUtils.smoothstep(t - bound, -0.03, 0.18)
+        root.multiplyScalar(1 - tuck * (1 - 0.926 / radius))
+        root.multiply(capRadii).add(center)
+        points.setXYZ(i, root.x, root.y, root.z)
+      }
+    } else if (y > 1.445 && y < 1.615 && z > 0.032) {
       const face = falloff(x, 0.085) * T.MathUtils.smoothstep(z, 0.032, 0.12)
       const cheek = falloff(y - 1.533, 0.019),
         jaw = falloff(y - 1.482, 0.023)
@@ -46,11 +71,23 @@ export const workwear = /* glsl */ `
     float value=dot(base,vec3(.3,.54,.16));
     vec3 canvas=vec3(.012,.074,.092)*(.58+.79*sqrt(value)+.22*ridge);
     canvas+=vec3(.009,.021,.023)*max(0.,ridge);
+    float yoke=y-1.338-.23*x;
+    float guard=1.-smoothstep(.084,.094,abs(y-.516));
+    canvas*=1.-.6*guard;
+    float panel=max(abs(y-.625)-.089,abs(z-.024)-.081);
+    float pouch=smoothstep(.22,.243,x)*(1.-smoothstep(-.001,.002+.4*fwidth(panel),panel));
+    float orangeBlock=max(smoothstep(-.004,.004,yoke),pouch);
+    canvas=mix(canvas,vec3(1.,.154,.019)*(.78+.23*ridge),orangeBlock);
+    canvas*=1.-pouch*.56*(1.-smoothstep(.003,.005+.45*fwidth(panel),abs(panel+.007)));
+    float insignia=smoothstep(.31,.53,base.g/max(.06,base.r))*smoothstep(1.248,1.277,y)*
+        (1.-smoothstep(1.384,1.397,y))*smoothstep(.058,.084,z)*(1.-smoothstep(.057,.069,x));
+    canvas=mix(canvas,vec3(.77,.87,.84)*(.63+.4*value),insignia);
     float waist=1.-smoothstep(.027,.035,abs(y-1.012));
     canvas*=1.-waist*.72;
-    float tapeDist=min(abs(y-.327), abs(y-.406)+.01);
+    float chevron=y-.31-.51*abs(z+.044);
+    float tapeDist=min(abs(chevron), abs(chevron-.067)+.005);
     tapeDist=min(tapeDist,abs(y-1.182));
-    tapeDist=min(tapeDist,abs(x-.103-.018*(y-1.2))*1.2+.36*max(1.203-y,0.));
+    tapeDist=min(tapeDist,max(abs(x-.103-.018*(y-1.2))*1.2,1.199-y));
     tapeDist=min(tapeDist,abs(y-.84*x-1.166)+(1.-sleeves));
     float filterWidth=max(.001,fwidth(tapeDist)*.65);
     tape=suit*(1.-smoothstep(.014,.014+filterWidth,tapeDist));
@@ -81,11 +118,18 @@ export const spectralLight = /* glsl */ `
   if(persona==4){
     float grey=dot(outgoingLight,vec3(.27,.55,.18));
     float silver=sqrt(max(grey,0.));
-    vec3 halide=mix(vec3(.018,.049,.111),vec3(.64,.89,1.),smoothstep(.04,.96,silver));
-    float rim=pow(1.-saturate(dot(normal,geometryViewDir)),1.72);
-    outgoingLight=halide+rim*vec3(.26,.71,.81)+vec3(.07,.12,.21);
-    outgoingLight+=vec3(.25,.45,.58)*cornea;
-    diffuseColor.a*=.69+.29*rim;
+    // Cyan highlights, violet half-tones and a thin opalescent edge. Use
+    // the viewing angle so the colour travels naturally over the cloth.
+    float glancing=1.-saturate(dot(normal,geometryViewDir));
+    float rim=glancing*glancing;
+    float exposure=smoothstep(.06,.92,silver);
+    vec3 halide=mix(vec3(.019,.022,.105),vec3(.45,.93,1.),exposure);
+    float split=smoothstep(.21,.7,glancing);
+    vec3 emulsion=mix(vec3(.10,.025,.32),vec3(.50,.095,.36),split);
+    halide+=emulsion*(1.-exposure)*(.58+split);
+    outgoingLight=halide+rim*vec3(.12,1.08,1.26)+vec3(.01,.045,.079);
+    outgoingLight+=vec3(.18,.67,.91)*cornea;
+    diffuseColor.a*=.79+.20*rim;
   }
 `
 
@@ -116,25 +160,96 @@ function hardware(parent, label, tint, metalness, build) {
 export function shiftGear(bones) {
   const head = bones.head
   const frame = (x, y, z) => new T.BoxGeometry(x, y, z)
-  const oval = (x, y, z) => new T.SphereGeometry(1, 32, 16).scale(x, y, z)
+  const oval = (x, y, z) => new T.SphereGeometry(1, 12, 6).scale(x, y, z)
   const ring = (r, tube) => new T.TorusGeometry(r, tube, 6, 30)
+  // Curve the inner edge around the brow. Retain the full overhang in front.
+  function bill(width, thickness) {
+    const g = new T.SphereGeometry(1, 32, 8).scale(width, thickness, 0.078)
+    const p = g.attributes.position
+    for (let i = 0; i < p.count; i++) {
+      if (p.getZ(i) >= 0) continue
+      const u = p.getX(i) / width
+      p.setZ(i, p.getZ(i) * (0.105 + 0.9 * u * u))
+    }
+    g.computeVertexNormals()
+    return g
+  }
+  // Curve the bound edge up over the ponytail. Its root is left of centre,
+  // so the raised section belongs between the back two side seams.
+  const cuts = 72,
+    layers = 12
+  function panel(angle, f) {
+    const t = f * capEdge(angle)
+    return new T.Vector3(Math.sin(angle) * Math.sin(t), Math.cos(t), -Math.cos(angle) * Math.sin(t)).multiply(
+      capRadii,
+    )
+  }
+  const edge = Array.from({ length: cuts }, (_, i) => panel(Math.PI - (2 * Math.PI * i) / cuts, 1))
   hardware(head, 'Luz • work cap', 0x124650, 0, (put) => {
-    put(oval(0.103, 0.109, 0.149), -0.002, 0.196, 0.001)
-    put(oval(0.101, 0.0065, 0.078), -0.005, 0.165, 0.147, 0.115)
-    put(oval(0.008, 0.004, 0.008), -0.002, 0.305, 0.006)
+    // Each gore ends at the binding. Keep the same smooth ellipsoid normals
+    // around the curved opening without averaging the edges of the cut.
+    const crown = new T.SphereGeometry(1, cuts, layers, 0, Math.PI * 2, 0, capEdge(Math.PI))
+    const { position, normal } = crown.attributes
+    const n = new T.Vector3()
+    for (let i = 0; i < position.count; i++) {
+      const a = Math.PI - (2 * Math.PI * (i % (cuts + 1))) / cuts
+      const p = panel(a, Math.floor(i / (cuts + 1)) / layers)
+      position.setXYZ(i, p.x, p.y, p.z)
+      n.copy(p).divide(capRadii).divide(capRadii).normalize()
+      normal.setXYZ(i, n.x, n.y, n.z)
+    }
+    put(crown, ...capOffset)
+    put(bill(0.101, 0.0065), -0.005, 0.165, 0.147, 0.115)
+    put(oval(0.008, 0.004, 0.008), -0.002, 0.317, 0.006)
   })
   hardware(head, 'Reflective brim', 0xff7422, 0, (put) => {
-    put(ring(0.094, 0.004).scale(1.052, 1.48, 1), -0.002, 0.169, 0.006, Math.PI / 2)
-    put(oval(0.099, 0.003, 0.078), -0.005, 0.161, 0.149, 0.115)
-    put(frame(0.009, 0.033, 0.004), -0.015, 0.208, 0.147, -0.18, 0, -0.34)
-    put(frame(0.009, 0.033, 0.004), 0.001, 0.208, 0.147, -0.18, 0, -0.34)
+    const band = new T.CatmullRomCurve3(edge, true)
+    put(new T.TubeGeometry(band, 96, 0.0038, 5, true), ...capOffset)
+    put(bill(0.099, 0.003), -0.005, 0.161, 0.149, 0.115)
+    put(frame(0.009, 0.033, 0.004), -0.015, 0.208, 0.1495, -0.106, 0, -0.34)
+    put(frame(0.009, 0.033, 0.004), 0.001, 0.208, 0.1495, -0.106, 0, -0.34)
   })
   hardware(head, 'Rims', 0x202425, 0.22, (put) => {
-    for (const s of [-1, 1]) {
-      put(ring(0.0238, 0.0021).scale(1.24, 1, 1), -0.006 + s * 0.037, 0.116, 0.136, 0, s * 0.23)
-      put(frame(0.004, 0.004, 0.107), -0.006 + s * 0.077, 0.12, 0.077, 0, -s * 0.22)
+    // Face the inside of the cut with dark fabric down to the scalp.
+    const lining = new T.PlaneGeometry(1, 1, cuts, 1)
+    const p = lining.attributes.position
+    for (let j = 0; j <= cuts; j++) {
+      const v = edge[j % cuts]
+      p.setXYZ(j, v.x, v.y, v.z)
+      p.setXYZ(j + cuts + 1, 0.72 * v.x, 0.72 * v.y, 0.72 * v.z)
     }
-    put(frame(0.018, 0.003, 0.004), -0.006, 0.12, 0.143)
+    lining.computeVertexNormals()
+    put(lining, ...capOffset)
+    // Six-panel construction follows the crown ellipsoid.
+    for (let j = 0; j < 6; j++) {
+      const angle = ((j - 2.5) * Math.PI) / 3
+      const seam = Array.from({ length: 13 }, (_, i) => panel(angle, i / 12))
+      put(new T.TubeGeometry(new T.CatmullRomCurve3(seam), 12, 0.0013, 4), ...capOffset)
+    }
+    // Fit the rims to Luz's eye centres. Tuck the outer edges toward the
+    // temples, with a little extra clearance over the brow at the top.
+    for (const s of [-1, 1]) {
+      const x = -0.006 + s * 0.034
+      const rim = ring(0.0188, 0.00185).scale(1.31, 1, 1)
+      const p = rim.attributes.position
+      for (let i = 0; i < p.count; i++) {
+        const d = p.getX(i) + s * 0.034
+        p.setZ(i, p.getZ(i) - d * d * 4.9 + p.getY(i) * 0.22)
+      }
+      rim.computeVertexNormals()
+      put(rim, x, 0.114, 0.1325)
+      // The bridge of the scanned nose slopes slightly toward her right.
+      put(oval(0.0024, 0.006, 0.006), -0.006 + s * 0.01, 0.11, s < 0 ? 0.1278 : 0.126)
+      const arm = new T.CatmullRomCurve3([
+        new T.Vector3(x + s * 0.024, 0.117, 0.1165),
+        new T.Vector3(x + s * 0.035, 0.117, 0.111),
+        new T.Vector3(x + s * 0.049, 0.132, 0.051),
+        new T.Vector3(x + s * 0.05, 0.135, 0.024),
+        new T.Vector3(x + s * 0.042, 0.114, -0.002),
+      ])
+      put(new T.TubeGeometry(arm, 12, 0.002, 6), 0, 0, 0)
+    }
+    put(frame(0.02, 0.003, 0.004), -0.006, 0.117, 0.1325)
   })
   const fob = new T.Group()
   bones.pelvis.add(fob)
@@ -205,9 +320,9 @@ export function silverTrail(root, axis, model) {
     }),
   )
   root.add(streak)
+  streak.renderOrder = 3
   streak.frustumCulled = false
   streak.name = 'Silver Ghost • wheel trails'
-  const traces = []
   const matrix = new T.Matrix4(),
     inverse = new T.Matrix4()
   const v = new T.Vector3(),
@@ -216,11 +331,11 @@ export function silverTrail(root, axis, model) {
   let count = 0,
     elapsed = 0,
     next = 0
-  function exposure() {
+  function exposure(color) {
     const figure = new T.SkinnedMesh(
       mesh.geometry,
       new T.MeshBasicMaterial({
-        color: 0x8edfff,
+        color,
         transparent: true,
         depthWrite: false,
         blending: T.AdditiveBlending,
@@ -229,55 +344,117 @@ export function silverTrail(root, axis, model) {
     const bones = mesh.skeleton.bones.map(() => new T.Bone())
     figure.bind(new T.Skeleton(bones, mesh.skeleton.boneInverses), mesh.bindMatrix)
     figure.name = 'Frozen negative'
+    figure.renderOrder = 3
     figure.frustumCulled = figure.visible = false
     figure.matrixAutoUpdate = false
     root.add(figure)
-    return { figure, world: new T.Matrix4(), age: 1 }
+    return { figure, age: 1 }
   }
-  return (dt, progress, special) => {
-    const reset = !dt || dt > 0.18 || root.position.distanceToSquared(last) > 8
-    last.copy(root.position)
+  // These share the depth pass's skinned shader program but need independent
+  // opacity, colour and bone textures. Allocate the latter with the first draw.
+  // The skater's root traversal disposes their skeletons and materials together.
+  const traces = [0x8edfff, 0xbb9aff, 0xffecc9].map(exposure)
+  surface.onBeforeRender = (renderer) => {
+    for (const { figure } of traces) {
+      if (!figure.skeleton.boneTexture) figure.skeleton.computeBoneTexture()
+      renderer.initTexture(figure.skeleton.boneTexture)
+    }
+    delete surface.onBeforeRender
+  }
+  // Each exposure is immutable. Pocket Filmer frames can share one pose
+  // while retaining their own fade and up to 864 bytes of wheel history.
+  function capture() {
+    return {
+      root: root.matrix.clone(),
+      points: p.array.slice(0, 12 * count),
+      opacity: streak.material.opacity,
+      images: traces.map(({ age, image }) => age < .59 ? { age, image } : null),
+    }
+  }
+  function drawExposure(sample, frame) {
+    const { figure } = sample
+    figure.visible = !!frame && frame.age < .59
+    if (!figure.visible) return
+    const { image, age } = frame
+    if (sample.drawn !== image) {
+      image.bones.forEach((matrix, i) => figure.skeleton.bones[i].matrixWorld.copy(matrix))
+      sample.drawn = image
+    }
+    figure.material.opacity = .24 * (1 - age / .59)
+    figure.matrix.multiplyMatrices(inverse, image.world)
+    figure.matrixWorldNeedsUpdate = true
+  }
+  function drawRibbon(n) {
+    p.needsUpdate = true
+    streak.visible = n > 1
+    ribbon.setDrawRange(0, 12 * Math.max(0, n - 1))
+  }
+  function update(dt, progress, special, frame) {
     root.updateMatrix()
     inverse.copy(root.matrix).invert()
-    if (reset) count = 0
+    if (frame) {
+      // Render a scrubbed frame without advancing any of the live history.
+      p.array.set(frame.points)
+      // A doubles partner can be between recorded poses. Only the four
+      // truck anchors move with that interpolated root, never its history.
+      if (!root.matrix.equals(frame.root)) {
+        matrix.multiplyMatrices(inverse, frame.root)
+        for (let i = 4; i < frame.points.length / 3; i++) {
+          v.fromBufferAttribute(p, i).applyMatrix4(matrix)
+          p.setXYZ(i, v.x, v.y, v.z)
+        }
+      }
+      streak.material.opacity = frame.opacity
+      drawRibbon(frame.points.length / 12)
+      traces.forEach((sample, i) => drawExposure(sample, frame.images[i]))
+      return
+    }
+    const travel = root.position.distanceToSquared(last)
+    const reset = dt > 0.18 || travel > 8 || (!dt && travel > 1e-6)
+    if (dt) streak.material.opacity = T.MathUtils.smoothstep(Math.sqrt(travel) / dt, 0.03, 1.5)
+    last.copy(root.position)
+    if (reset) count = elapsed = 0
     elapsed += dt
     if (elapsed >= 1 / 60 || !count) {
       elapsed %= 1 / 60
       count = Math.min(size, count + 1)
       for (let i = 4 * count - 1; i >= 4; i--) path[i].copy(path[i - 4])
-      axis.parent.updateMatrix()
-      axis.updateMatrix()
-      matrix.multiplyMatrices(root.matrix, axis.parent.matrix).multiply(axis.matrix)
-      for (let i = 0; i < 4; i++)
-        path[i].set(i < 2 ? 0.103 : -0.103, -0.037 + (i % 2) * 0.018, 0.283).applyMatrix4(matrix)
     }
+    // Keep the live attachment on the truck between 60 Hz history samples.
+    axis.parent.updateMatrix()
+    axis.updateMatrix()
+    matrix.multiplyMatrices(root.matrix, axis.parent.matrix).multiply(axis.matrix)
+    for (let i = 0; i < 4; i++)
+      path[i].set(i < 2 ? 0.103 : -0.103, -0.037 + (i % 2) * 0.018, 0.283).applyMatrix4(matrix)
     for (let i = 0; i < count * 4; i++) {
       v.copy(path[i]).applyMatrix4(inverse)
       p.setXYZ(i, v.x, v.y, v.z)
     }
-    p.needsUpdate = true
-    streak.visible = count > 1
-    ribbon.setDrawRange(0, 12 * Math.max(0, count - 1))
+    drawRibbon(count)
     if (!special || reset) next = 0
-    if (special && progress >= 0.12 + next * 0.26 && next < 3) {
-      const sample = (traces[next] ??= exposure())
+    if (!reset && special && progress >= 0.12 + next * 0.26 && next < 3) {
+      const sample = traces[next]
       mesh.updateWorldMatrix(true, false)
-      sample.world.copy(mesh.matrixWorld)
       sample.age = 0
-      for (const [i, bone] of mesh.skeleton.bones.entries()) {
-        bone.updateWorldMatrix(true, false)
-        sample.figure.skeleton.bones[i].matrixWorld.copy(bone.matrixWorld)
+      sample.image = {
+        world: mesh.matrixWorld.clone(),
+        bones: mesh.skeleton.bones.map(bone => {
+          bone.updateWorldMatrix(true, false)
+          return bone.matrixWorld.clone()
+        }),
       }
       next++
     }
     for (const sample of traces) {
-      const { figure } = sample
       sample.age = reset ? 1 : sample.age + dt
-      figure.visible = sample.age < 0.59
-      if (!figure.visible) continue
-      figure.material.opacity = 0.24 * (1 - sample.age / 0.59)
-      figure.matrix.multiplyMatrices(inverse, sample.world)
-      figure.matrixWorldNeedsUpdate = true
+      drawExposure(sample, sample)
     }
   }
+  function layer(base) {
+    surface.renderOrder = base + 1
+    mesh.renderOrder = base + 2
+    streak.renderOrder = base + 3
+    for (const { figure } of traces) figure.renderOrder = base + 3
+  }
+  return { capture, update, layer }
 }

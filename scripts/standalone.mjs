@@ -41,7 +41,7 @@ const html = pick('.html')
   .replace(/<link rel="stylesheet"[^>]*>/, () => '<style>' + css + '</style>')
   .replace(/<script type="module"[^>]*><\/script>/, () => '<script type="module">' + js + '</script>')
   .replace(
-    /\/(kick.webp|hardflip.webp|roster.webp|grain.svg|wood.webp|timber.webp|grit.webp|horizon[012].webp|paint.webp|palms.webp|rear.webp|slab-[a-z_]+.webp)/g,
+    /\/(kick.webp|hardflip.webp|roster.webp|grain.svg|wood.webp|timber.webp|grit.webp|horizon[012].webp|paint.webp|palms.webp|fauna.webp|rear.webp|slab-[a-z_]+.webp)/g,
     (_, file) => {
       const type = file.endsWith('svg') ? 'svg+xml' : 'webp'
       return 'data:image/' + type + ';base64,' + readFileSync('public/' + file).toString('base64')

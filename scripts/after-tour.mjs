@@ -18,6 +18,7 @@ try {
     const page=await browser.newPage({viewport:{width:1120,height:630}})
     page.on('console',m=>{if(['error','warning'].includes(m.type()))console.log(m.type(),m.text().slice(0,300))})
     page.on('pageerror',e=>{console.log(e.message);errors.push(e.message)})
+    await page.addInitScript(()=>localStorage.setItem('hf:online','off'))
     await page.goto(server.resolvedUrls.local[0])
     const result=await page.evaluate(async({index,quick})=>{
       const {createPark}=await import('/src/parks.js')

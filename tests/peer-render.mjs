@@ -17,7 +17,9 @@ const browser = await chromium.launch(!reduced && process.platform === 'darwin'
 const url = 'http://127.0.0.1:' + server.address().port + prefix
 const errors = []
 try {
-  for (const park of reduced ? [2] : mobile ? [1, 2, 3, 4, 5] : [0, 1, 2]) {
+  const requested = process.argv.slice(2).map(Number)
+  const defaults = reduced ? [2] : mobile ? [1, 2, 3, 4, 5] : [0, 1, 2]
+  for (const park of requested.length ? requested : defaults) {
     const page = await browser.newPage({ hasTouch: mobile, isMobile: mobile, viewport: mobile ? {width:390,height:600} : { width: 1152, height: 720 } })
     page.setDefaultTimeout(45000)
     const loaded = new Set()

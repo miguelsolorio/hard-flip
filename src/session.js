@@ -1,3 +1,4 @@
+import { loadDeckArt } from './deckArt.js'
 import { featuredSpot } from './gallery.js'
 import { createFilmer, openFilmer } from './filmer.js'
 import { contactAt, createNegative, createSpray } from './contact.js'
@@ -23,7 +24,7 @@ export async function createSession(canvas, [player, location], event, featuredT
   renderer.toneMapping = THREE.NeutralToneMapping
   renderer.toneMappingExposure = 1.04
   const pool = createRiderPool()
-  const [maps, model] = await Promise.all([loadMaps(location), pool.acquire(player, true)])
+  const [maps, model] = await Promise.all([loadMaps(location), pool.acquire(player, true), loadDeckArt()])
   const park = createPark(location, maps, press?.covers)
   if (featuredType) park.spawn = park.spots[featuredSpot(location, featuredType)].spawn
   const wet = location === 2 ? puddles(renderer, park) : null
@@ -151,6 +152,7 @@ export async function createSession(canvas, [player, location], event, featuredT
       lens.position.copy(subject).add(offset)
       lens.position.y = Math.max(park.heightAt(lens.position.x, lens.position.z) + 0.15, lens.position.y)
       lens.lookAt(subject)
+      film.layers(lens.position)
       park.props?.cutaway(game.state, lens.position)
       wet?.render(lens)
       if (finish) finish.render(park.scene, lens, 0)
@@ -159,6 +161,7 @@ export async function createSession(canvas, [player, location], event, featuredT
     endPhoto() {
       composing = false
       size()
+      film.layers(camera.position)
       park.props?.cutaway(game.state, camera.position)
     },
     update(dt, keys) {

@@ -2,8 +2,8 @@ import { darkroom, issues, earnsIssue, printIssue } from './issues.js'
 import { rack, briefing } from './press.js'
 import { locations } from './locations.js'
 import { createGamepadReader } from './gamepad.js'
-import { onlineAvailable, onlineEnabled, setOnline, joinPark, leavePark, publishPose } from './network.js'
-import { drawGuests, parkStatus } from './onlineUI.js'
+import { onlineAvailable, onlineEnabled, setOnline, joinPark, leavePark, publishPose, watchPresence } from './network.js'
+import { drawGuests, parkStatus, showPresence } from './onlineUI.js'
 import { bindTouch } from './touch.js'
 import { openPhoto } from './photo.js'
 import { highlights, featureGallery, loadFeatureSheets, navigateGallery, featuredSpot } from './gallery.js'
@@ -80,7 +80,7 @@ const names = [
 ]
 const stats = [
   ['All-rounder', 'Speed + Air', 'Balance + Flips', 'Night shift', 'Silver ghost'],
-  locations.map((park) => park.detail),
+  locations.map((park) => park.detail.split(' · ').at(-1)),
 ]
 const specials = ['Laser Flip', 'Rocket Air', 'Impossible', 'Clock Out', 'Afterimage']
 const save = (key, value) => {
@@ -105,11 +105,19 @@ const records = names[2].map((_, mode) => locations.map((_, i) => savedRecords[m
 const best = () => records[choices[2]][choices[1]]
 const covers = import.meta.glob('./maps/cover*.webp', { eager: true, query: '?url', import: 'default' })
 const portraits = import.meta.glob('./maps/rider*.webp',{eager:true,import:'default'})
-const photo = (row, i) => row === 0 && i>=3
+if (import.meta.env.DEV) {
+  for (const [i,{name}] of locations.entries()) {
+    if (!issues[i] || !covers['./maps/cover'+i+'.webp']) throw Error('Missing issue art for '+name)
+  }
+}
+const photo = (row, i, picker=false) => row === 0 && i>=3
   ? '<img alt="" class="photo" src="'+portraits['./maps/rider'+i+'.webp']+'">'
-  : row === 1 && i >= 3
+  : row === 1 && (picker || i >= 3)
   ? '<img alt="" class="photo" src="' + covers['./maps/cover' + i + '.webp'] + '">'
   : '<div class="photo" style="--x:' + i * 50 + '%;--y:' + row * 100 + '%"></div>'
+const featureButton = document.querySelector('#home [data-action="features"]')
+featureButton.title = featureButton.querySelector('span').textContent = highlights.length + ' features'
+featureButton.setAttribute('aria-label', featureButton.title)
 const dialog = $('dialog')
 let parkMap, directMap, featuredType, previousSetup, lastDrop
 let showCoach = !read('comboLearned', false)
@@ -131,6 +139,21 @@ const keys = new Set(),
 function soundIcon() {
   document.querySelector('.sound').innerHTML = icon(soundOn || musicOn ? 'Volume2' : 'VolumeX') + '<span>Radio</span>'
 }
+let counts = null, stopPresence
+const occupancy = park => onlineAvailable ? `<b class="occupancy" data-park-count="${park}" hidden>${icon('UsersRound')}<em></em></b>` : ''
+function syncPresence() {
+  if (!onlineAvailable) return
+  if (onlineEnabled && !document.hidden && (page === 'home' || page === 'pause')) {
+    stopPresence ??= watchPresence(locations.length, next => {
+      counts = next
+      showPresence(counts)
+    })
+    showPresence(counts)
+  } else {
+    stopPresence?.()
+    stopPresence = undefined
+  }
+}
 function drawMenu() {
   $('choices').innerHTML = choices
     .map(
@@ -138,7 +161,7 @@ function drawMenu() {
     <div class="row" data-row="${i}">
       <button class="pick" data-action="choose" data-idx="${i}">
         ${i < 2 ? '<div class="thumb">' + photo(i, n) + '</div>' : '<div class="modeIcon">' + icon(n ? 'Endless' : 'Timer') + '</div>'}
-        <div class="copy"><small>${labels[i]}</small><strong>${names[i][n]}</strong></div>
+        <div class="copy"><small>${labels[i]}${i === 1 ? occupancy(n) : ''}</small><strong>${names[i][n]}</strong></div>
       </button>
       ${[-1, 1].map((d) => `<button class="arrow" data-action="change" data-idx="${i}" data-step="${d}" aria-label="${d === 1 ? 'Next' : 'Previous'} ${labels[i]}">${icon(d === 1 ? 'ChevronRight' : 'ChevronLeft')}</button>`).join('')}
     </div>`,
@@ -153,13 +176,14 @@ function syncOnline() {
   const toggle = $('onlineToggle')
   toggle.hidden = !onlineAvailable
   if (!onlineAvailable) return
+  syncPresence()
   const mode = onlineEnabled ? 'Online' : 'Solo'
   toggle.querySelector('span').textContent = mode
   toggle.setAttribute('aria-pressed', onlineEnabled)
   toggle.title = onlineEnabled ? 'Skate with other guests · Switch to solo' : 'Skate alone · Switch to online'
   const paused = dialog.querySelector('[data-action="online"]')
   if (paused) {
-    paused.querySelector('small').textContent = mode
+    paused.querySelector('span').textContent = mode
     paused.setAttribute('aria-pressed', onlineEnabled)
   }
 }
@@ -208,14 +232,14 @@ function close() {
 }
 const option = (action, text, aside = '', active = false, attr = '') =>
   `<button class="option${active ? ' active' : ''}" data-action="${action}" ${attr}>${text}<small>${aside}</small></button>`
-const stat = (label, text) => `<div class="stat">${label}<b>${text}</b></div>`
+const stat = (label, text, current = false) => `<div class="stat"${current ? ' aria-current="true"' : ''}>${label}<b>${text}</b></div>`
 function picker(i) {
   modal = 'picker'
   const cards = names[i]
     .map((name, j) =>
       i === 2
         ? option('set', name, j ? 'Unlimited' : '02:00', choices[i] === j, `data-idx="2" data-value="${j}"`)
-        : `<button class="card ${press.locked(i,j)?'locked':''} ${choices[i] === j ? 'selected' : ''}" data-action="set" data-idx="${i}" data-value="${j}">${photo(i, j)}<div class="check">${icon('Check')}</div><strong>${name}</strong><small>${stats[i][j]}</small><span>${press.locked(i,j) || (i === 0 ? '★ ' + specials[j] : 'Best &nbsp; ' + fmt(records[choices[2]][j]))}</span></button>`,
+        : `<button class="card ${press.locked(i,j)?'locked':''} ${choices[i] === j ? 'selected' : ''}" data-action="set" data-idx="${i}" data-value="${j}">${photo(i, j, true)}${i === 1 ? occupancy(j) : `<i class="proBoard" aria-hidden="true" style="--deck:${j*25}%"></i>`}<div class="check">${icon('Check')}</div><strong>${name}</strong><small>${stats[i][j]}</small><span>${press.locked(i,j) || (i === 0 ? '★ ' + specials[j] : 'Best &nbsp; ' + fmt(records[choices[2]][j]))}</span></button>`,
     )
     .join('')
   show(
@@ -223,12 +247,14 @@ function picker(i) {
     '<div class="' + (i === 2 ? 'options' : i === 1 ? 'cards locations' : 'cards') + '">' + cards + '</div>',
     i === 2,
   )
+  if (i === 1 && onlineAvailable) showPresence(counts)
 }
 function scores() {
   modal = 'scores'
   show(
     'High scores',
-    names[1].map((name, i) => stat(name, fmt(records[choices[2]][i]))).join(''),
+    '<div class="leaderboard">' + names[1].map((name,i) =>
+      stat(name,fmt(records[choices[2]][i]),i===choices[1])).join('') + '</div>',
     true,
     names[2][choices[2]],
   )
@@ -399,21 +425,24 @@ function pauseMenu() {
       option('camera','Camera & vibration') +
       option('guide', 'Controls') +
       option('sound', 'Sound & radio') +
-      (onlineAvailable ? option('online', 'Multiplayer', onlineEnabled ? 'Online' : 'Solo', false,
+      (onlineAvailable ? option('online', 'Multiplayer',
+        `<span>${onlineEnabled ? 'Online' : 'Solo'}</span><b data-total hidden></b>`, false,
         `aria-pressed="${onlineEnabled}"`) : '') +
       option('reset', 'Reset position', hints.reset) +
       option('start', 'Restart run') +
       option('end', 'End run') +
       '</div>',
     true,
-    names[1][choices[1]],
+    names[1][choices[1]] + occupancy(choices[1]),
   )
+  syncPresence()
 }
 function resume() {
   lostPad = false
   hide()
   document.activeElement?.blur()
   page = 'play'
+  syncPresence()
   if (document.hidden) return pauseMenu()
   if (onlineAvailable) joinPark(engine, choices[1], choices[0], parkStatus)
   // A queued frame may predate resume or include the first shader compilation.
@@ -444,6 +473,7 @@ function finish() {
   audio.stop()
   audio.effect(engine.state.score > previousBest ? 'record' : 'finish')
   page = 'end'
+  syncPresence()
   modal = 'end'
   const s = engine.state
   show(
@@ -471,6 +501,7 @@ async function start() {
   clearKeys()
   lostPad = false
   page = 'loading'
+  syncPresence()
   modal = 'loading'
   show(names[1][choices[1]], '<div class="loading"></div>', true, 'Dropping in…', false)
   try {
@@ -520,7 +551,7 @@ async function start() {
 let photoKey, bonusVolume = false, lastIssue, unlockOrigin
 function publish(canvas) {
   const [r,i] = choices
-  press.publish(i, printIssue(canvas,i,names[0][r],names[1][i]))
+  return press.publish(i, printIssue(canvas,i,names[0][r],names[1][i]))
 }
 function printLine() {
   printing = false
@@ -532,13 +563,18 @@ function printLine() {
     if (f.p.time >= lineStart-1.4 && rank(f)>rank(film.frames[best])) best=i
   }
   film.enter()
-  try { publish(film.show(best,2)) } finally { film.leave() }
+  let saved
+  try { saved = publish(film.show(best,2)) } finally { film.leave() }
+  if (!saved) return banner('Temporary cover · Save before leaving', 4)
   banner(choices[1]<6 && press.foldout ? 'The Foldout unlocked!' : 'Cover printed · '+issues[choices[1]][0], 3)
 }
 const handlers = {
   volume: () => { bonusVolume = !bonusVolume; lastIssue = undefined; handlers.press() },
   press: () => {
-    if (modal === 'featureGate' || (modal === 'unlocks' && unlockOrigin)) {
+    if (modal === 'pause') {
+      lastIssue = choices[1]
+      bonusVolume = lastIssue >= 6
+    } else if (modal === 'featureGate' || (modal === 'unlocks' && unlockOrigin)) {
       bonusVolume = false
       lastIssue = undefined
     }
@@ -613,6 +649,7 @@ const handlers = {
     audio.stop()
     hide()
     page='film'
+    syncPresence()
     const back = (doubles) => {
       if (doubles) {
         bankUntil = qualityUntil = 0
@@ -629,6 +666,7 @@ const handlers = {
     audio.stop()
     hide()
     page = 'photo'
+    syncPresence()
     photoKey = openPhoto(engine, resume)
   },
   features: () => {
@@ -637,13 +675,14 @@ const handlers = {
     modal = 'features'
     show('Pick a feature', featureGallery(names[1],press), false, `Free skate · ${highlights.length} features`)
     loadFeatureSheets()
+    dialog.querySelector('.featureCard').focus({preventScroll:true})
   },
   dropIn: (i) => {
     const [type, park] = highlights[i]
     if (press.locked(1,park)) {
       modal = 'featureGate'
       show(issues[park][0], '<div data-feature="'+i+'">'+briefing(press,park,false)+'</div>', false,
-        'Issue 10   /   ' + names[1][park])
+        'Issue ' + String(park+1).padStart(2,'0') + '   /   ' + names[1][park])
       dialog.querySelector('[data-action="press"]').focus({preventScroll:true})
       return
     }
@@ -788,7 +827,10 @@ function reset(target) {
   banner('Back on deck', 0.8)
 }
 function trickList(list) {
-  return (list.length > 5 ? '… + ' : '') + list.slice(-5).join(' + ')
+  const recent = list.slice(-2).join(' + ')
+  if (list.length<=2) return recent
+  const prefix = (list.length > 5 ? '… + ' : '') + list.slice(-5,-2).join(' + ')
+  return '<i class="earlier">'+prefix+' + </i><i class="earlierCount">+'+(list.length-2)+' · </i>'+recent
 }
 function event(name, detail) {
   const s = engine.state
@@ -955,9 +997,19 @@ function navigate(code) {
       ;(dialog.querySelector('button:focus, a:focus') || buttons[0])?.click()
       return
     }
+    if (!buttons.length && (code === 'ArrowUp' || code === 'ArrowDown')) {
+      dialog.querySelector('.panel').scrollBy(0,code === 'ArrowUp' ? -150 : 150)
+      return
+    }
     if (buttons.length && code.startsWith('Arrow')) {
       const index = buttons.indexOf(document.activeElement)
-      buttons[index < 0 ? 0 : (index + buttons.length + delta) % buttons.length].focus()
+      // Keep vertical moves in their column, including an incomplete last row.
+      if (stride>1 && index>=0 && grid.classList.contains('cards')) {
+        const column = index % stride
+        const last = column + Math.floor((buttons.length-1-column)/stride)*stride
+        const next = index + delta
+        buttons[next<0 ? last : next>last ? column : next].focus()
+      } else buttons[index < 0 ? 0 : (index + buttons.length + delta) % buttons.length].focus()
     }
     return
   }
@@ -1029,9 +1081,13 @@ window.addEventListener('blur', () => {
 window.addEventListener('pagehide', () => {
   if (page === 'play') pauseMenu()
   else disconnect()
+  stopPresence?.()
+  stopPresence = undefined
 })
+window.addEventListener('pageshow', syncPresence)
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && page === 'play') pauseMenu()
+  syncPresence()
   if (modal === 'sound') document.hidden ? radio.stop() : radio.play()
 })
 function drawTips() {

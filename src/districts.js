@@ -1,4 +1,23 @@
+import { fairPlan, fairGuide } from './skyFairPlan.js'
+import { tiltPlan, tiltGuide } from './tiltPlan.js'
 import { lineFrame, buildTurned } from './layouts.js'
+
+const reefPlan = {
+  names: [
+    'Seagrass|Nautilus|Deep Blue|Sea Fan|Anemone',
+    'Rock Pool|Shipwreck|Blowhole|Cuttlefish|Salvage',
+    'Lagoon|Rip Current|Manta Run|Starboard|Shipyard',
+    'Compass|High Water|Kelpie|Shell Game|Slack Tide',
+    'Bathysphere|Grotto|Whitewater|The Shelf|Lookout',
+  ],
+  plan: [
+    'snake hull bowl stairs pump',
+    'cradle deck vent rainbow spine',
+    'pipe loop rayrail wave hull',
+    'pyramid bowl ditch fountain snake',
+    'vent pipe mega volcano stairs',
+  ].map(row => row.split(' ')),
+}
 
 // Rows run north to south. Each entry selects a line built in local metres.
 const districts = [
@@ -170,6 +189,9 @@ const districts = [
       'snake stairs pulse bowl spine',
     ].map(row => row.split(' ')),
   },
+  reefPlan,
+  fairPlan,
+  tiltPlan,
 ]
 export const spirePlan = districts[10]
 export function firstSpot(location, type) {
@@ -216,6 +238,18 @@ const gapGoal = (gap) => ({ tricks, trickPositions }) => {
 // Keep each feature's hint, objective and scoring rule together. The opening
 // halfpipe teaches a three-move line instead of a wall trick.
 export const guide = {
+  ...fairGuide,
+  ...tiltGuide,
+  rayrail: ['Ray rail', 'Hold Grind to the crest of the glowing rail.', 'Grind to the crest', grind],
+  vent: ['Blowhole', 'Ride into the bubbling grate. Grab on the way up.', 'Grab above the vent',
+    ({ tricks, trickPositions }, { features }) => {
+      const launch = tricks.lastIndexOf('Blowhole')
+      if (launch < 0 || !tricks.slice(launch+1).some(grab)) return false
+      const p = trickPositions[launch]
+      return features.some(f => Math.hypot(p.x-f.x,p.z-f.z) <= 3)
+    }],
+  hull: ['Sub deck', 'Balance a manual for 4 m on top of the gold sub.', 'Manual 4 m on the sub',
+    ({trickPositions}, {features}) => trickPositions.some(p => p.subDeck && features.includes(p.subDeck))],
   pulse: ['Pulse pad', 'Roll straight over the cyan arrows to launch up a floor.', 'Land the pulse launch', landed('Pulse Launch')],
   ferry: ['Sky lift', 'Ride onto the gold platform. It carries you upstairs.', 'Ride the sky lift', landed('Sky Lift')],
   flux: ['Mag rail', 'Hold Grind on the pink rail all the way to the next floor.', 'Grind up a floor', landed('Mag Climb')],
@@ -301,7 +335,7 @@ export function buildDistricts(kit, terrain, rails, fun, bar) {
       const firstFeature = features.length
       function shape(type, a, b, w, d, h, angle = 0) {
         const [cx, cz] = at(a, b)
-        build(type, cx, cz, w, d, h, angle + yaw)
+        build(type, cx, cz, w, d, h, angle + yaw, line === 'start')
         features.push({ x: cx, z: cz, w, d, h, angle: angle + yaw, type })
       }
       const bank = (a, b, w, d, h, r, t = 0, rail = false, accent = false) =>

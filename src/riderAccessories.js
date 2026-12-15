@@ -3,12 +3,13 @@ import * as T from 'three'
 // Project millimetre landmarks onto each scan once, in its bind pose.
 // Each link inherits the skin weights beneath its centre. No per-frame fitting.
 export function addAccessories(mesh, index) {
-  if (typeof document === 'undefined') return
   const g = mesh.geometry,
     attr = g.attributes
   const pos = attr.position
   const vertices = [],
     colors = [],
+    normals = [],
+    fabric = [],
     indices = [],
     weights = [],
     triangles = []
@@ -18,19 +19,19 @@ export function addAccessories(mesh, index) {
     c = point(),
     p = point(),
     bary = point()
-  // Bin front-facing landmarks by height to avoid a full scan for every link.
+  // Bin landmarks by height to avoid a full scan for every link.
   const faces = []
   for (let k = 0; k < g.index.count; k += 3) {
     const i = g.index.getX(k),
       y = pos.getY(i)
-    if (y < (index === 2 ? 1.08 : 1.25) || pos.getZ(i) < -0.05 || Math.abs(pos.getX(i)) > 0.133) continue
+    if (y < (index === 2 ? 1.08 : 1.25) || Math.abs(pos.getX(i)) > 0.133) continue
     const y1 = pos.getY(g.index.getX(k + 1)),
       y2 = pos.getY(g.index.getX(k + 2))
     const low = Math.floor(100 * Math.min(y, y1, y2)),
       high = Math.floor(100 * Math.max(y, y1, y2))
     for (let j = low; j <= high; j++) (faces[j] ??= []).push(k)
   }
-  function anchor(x, y, offset = 0) {
+  function anchor(x, y, offset = 0, side = 1) {
     p.set(x, y, 0)
     let top = -Infinity,
       face
@@ -50,13 +51,18 @@ export function addAccessories(mesh, index) {
         zc = c.z
       a.z = b.z = c.z = 0
       if (!T.Triangle.getBarycoord(p, a, b, c, bary) || Math.min(bary.x, bary.y, bary.z) < -1e-6) continue
-      const z = za * bary.x + zb * bary.y + zc * bary.z
+      const z = side * (za * bary.x + zb * bary.y + zc * bary.z)
       if (z > top) {
         top = z
         face = [k, bary.toArray()]
       }
     }
-    if (!face) return null
+    if (!face) {
+      const message = `Missing accessory anchor for rider ${index} at (${x}, ${y})`
+      if (typeof document === 'undefined') throw new Error(message)
+      console.warn(message)
+      return null
+    }
     const influences = new Map()
     face[1].forEach((f, j) => {
       const v = g.index.getX(face[0] + j)
@@ -73,9 +79,9 @@ export function addAccessories(mesh, index) {
       ids[j] = id
       mix[j] = w / sum
     })
-    return { origin: point(x, y, top + offset), ids, mix }
+    return { origin: point(x, y, side * (top + offset)), ids, mix }
   }
-  function piece(geometry, at, tint, rotation, shift) {
+  function piece(geometry, at, tint, rotation, shift, cloth = false) {
     if (!at) return
     if (rotation) geometry.applyQuaternion(rotation)
     if (shift) geometry.translate(...shift)
@@ -86,6 +92,10 @@ export function addAccessories(mesh, index) {
       p.fromBufferAttribute(points, j).add(at.origin).multiplyScalar(0.001)
       vertices.push(p.x, p.y, p.z)
       colors.push(color.r, color.g, color.b)
+      // Preserve the smooth normals across the UV seams of the links.
+      const n = geometry.attributes.normal
+      normals.push(n.getX(j), n.getY(j), n.getZ(j))
+      fabric.push(cloth ? 1 : 0)
       indices.push(...at.ids)
       weights.push(...at.mix)
     }
@@ -118,6 +128,30 @@ export function addAccessories(mesh, index) {
       piece(new T.TorusGeometry(2.6, 1.03, 6, 12).scale(1.68 * size, size, size), at, kai ? silver : gold, q)
     }
     if (kai) {
+      // The scan preserved the strap but lost the visor. Bend two layers
+      // around the crown, millimetres from the back of the skull. The
+      // whole bill shares the head bone, including the contrast binding.
+      const crown = {
+        origin: point(0, 1655, -60),
+        ids: [mesh.skeleton.bones.findIndex((b) => b.name === 'head'), 0, 0, 0],
+        mix: [1, 0, 0, 0],
+      }
+      for (const [thickness, h, tint] of [
+        [3, 1.5, 0x29232a],
+        [2, -1, 0xff6b26],
+      ]) {
+        const visor = new T.BoxGeometry(171, thickness, 1, 28, 1, 2)
+        const p = visor.attributes.position
+        for (let i = 0; i < p.count; i++) {
+          const u = p.getX(i) / 85.5
+          const length = 54 + 68 * Math.sqrt(1 - u ** 4)
+          const d = (0.5 - p.getZ(i)) * length
+          p.setZ(i, -d)
+          p.setY(i, p.getY(i) - u * u * 13 - d * 0.088 + h)
+        }
+        visor.computeVertexNormals()
+        piece(visor, crown, tint, null, null, true)
+      }
       const hook = anchor(0, 1350, 5)
       piece(new T.TorusGeometry(4.3, 1.3, 7, 14).scale(1, 1.5, 1), hook, silver, turn(-0.3, 0.52, 0))
       const bolt = new T.Shape()
@@ -138,6 +172,16 @@ export function addAccessories(mesh, index) {
         silver,
         turn(-0.32, 0.13, 0),
       )
+      const badge = new T.ExtrudeGeometry(bolt, { depth: 2, bevelEnabled: false })
+      const base = anchor(0, 1691, 0, -1)
+      // Fit the raised stitching against the sloped back panel.
+      const points = badge.attributes.position
+      for (let i = 0; i < points.count; i++) {
+        const under = anchor(-points.getX(i), 1691 + points.getY(i), 0, -1)
+        if (under && base) points.setZ(i, points.getZ(i) + base.origin.z - under.origin.z)
+      }
+      badge.computeVertexNormals()
+      piece(badge, base, 0xff722a, turn(0, Math.PI, 0), null, true)
       const clip = anchor(42, 1682, 0.8)
       piece(new T.TorusGeometry(7.2, 1.3, 6, 18).scale(1.15, 1.36, 1), clip, silver, turn(0.03, 0.37, 0))
       for (let j = 0; j < 5; j++) {
@@ -146,6 +190,17 @@ export function addAccessories(mesh, index) {
         piece(new T.CircleGeometry(2, 10), hole, 0x121114)
       }
     } else {
+      // Three staggered gold charms pick up the weights of the individual
+      // braids, including the transition from the crown to the braid bone.
+      for (const [x, y] of [
+        [34, 1611],
+        [67, 1563],
+        [87, 1491],
+      ]) {
+        const knot = anchor(x, y, 1.2, -1)
+        piece(new T.TorusGeometry(6.6, 1.8, 6, 14), knot, gold, turn(0.45, 0, 0.36))
+        piece(new T.IcosahedronGeometry(4.8), knot, gold, null, [2, -8, -4])
+      }
       for (let s of [-1, 1]) {
         const stud = anchor(s === 1 ? 75 : -83, 1562, 2)
         piece(new T.SphereGeometry(3.7, 12, 8), stud, gold)
@@ -190,10 +245,11 @@ export function addAccessories(mesh, index) {
   const geometry = new T.BufferGeometry()
   geometry.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
   geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  if (index !== 2) geometry.setAttribute('cloth', new T.Uint8BufferAttribute(fabric, 1))
   geometry.setAttribute('skinIndex', new T.Uint16BufferAttribute(indices, 4))
   geometry.setAttribute('skinWeight', new T.Float32BufferAttribute(weights, 4))
   geometry.setIndex(triangles)
-  geometry.computeVertexNormals()
+  geometry.setAttribute('normal', new T.Float32BufferAttribute(normals, 3))
   const material = new T.MeshStandardMaterial({
     vertexColors: true,
     metalness: index === 2 ? 0.02 : 0.56,
@@ -203,19 +259,39 @@ export function addAccessories(mesh, index) {
   // legible even in a park lit only by a hemisphere and a sun.
   if (index !== 2)
     material.onBeforeCompile = (shader) => {
+      shader.vertexShader =
+        'attribute float cloth; varying float visor;\n' +
+        shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n visor=cloth;')
+      shader.fragmentShader =
+        'varying float visor;\n' +
+        shader.fragmentShader
+          .replace(
+            '#include <roughnessmap_fragment>',
+            '#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,.8,visor);',
+          )
+          .replace(
+            '#include <metalnessmap_fragment>',
+            '#include <metalnessmap_fragment>\n metalnessFactor*=1.-visor;',
+          )
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <opaque_fragment>',
         `
-      vec3 reflected = inverseTransformDirection(reflect(-geometryViewDir,normal),viewMatrix);
-      float shine=smoothstep(.01,.49,reflected.y);
-      float fresnel=pow(1.-saturate(dot(geometryViewDir,normal)),3.);
-      outgoingLight+=diffuseColor.rgb*(.052+.26*shine)+vec3(.11)*fresnel;
-      outgoingLight+=vec3(.75,.74,.68)*smoothstep(.87,1.,dot(reflected,normalize(vec3(-.36,.46,.80))));
+      if(visor<.5){
+        vec3 reflection=reflect(-geometryViewDir,normal);
+        float shine=smoothstep(.01,.49,inverseTransformDirection(reflection,viewMatrix).y);
+        float fresnel=pow(1.-saturate(dot(geometryViewDir,normal)),3.);
+        outgoingLight+=diffuseColor.rgb*(.052+.26*shine)+vec3(.11)*fresnel;
+        #if NUM_DIR_LIGHTS > 0
+          float glint=smoothstep(.87,1.,dot(reflection,directionalLights[0].direction));
+          outgoingLight+=min(vec3(.76),.28*directionalLights[0].color)*glint;
+        #endif
+      }
       #include <opaque_fragment>
     `,
       )
     }
   const details = new T.SkinnedMesh(geometry, material)
+  details.name = 'Rider accessories'
   details.frustumCulled = false
   details.receiveShadow = true
   details.bind(mesh.skeleton, mesh.bindMatrix)

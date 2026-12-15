@@ -55,7 +55,7 @@ function connect(t, park, rider = 0, site = origin) {
   return peer
 }
 
-test('health and allowlist restrict production to two website origins, eleven parks and five riders', async () => {
+test('health and allowlist restrict production to two website origins, fourteen parks and five riders', async () => {
   const http = base.replace('ws:', 'http:')
   assert.deepEqual(await (await fetch(http + '/health')).json(), { ok: true })
   assert.equal((await fetch(http + '/v1/parks/0?rider=0')).status, 426)
@@ -63,8 +63,10 @@ test('health and allowlist restrict production to two website origins, eleven pa
     ['/v1/parks/0?rider=0', 'http://127.0.0.1:4178', 403],
     ['/v1/parks/0?rider=0', origin + '.invalid', 403],
     ['/v1/parks/0?rider=0', undefined, 403],
+    ['/v1/presence', origin + '.invalid', 403],
+    ['/v1/presence?rider=0', origin, 400],
     ['/v2/parks/0?rider=0', origin, 404],
-    ['/v1/parks/11?rider=0', origin, 404],
+    ['/v1/parks/14?rider=0', origin, 404],
     ['/v1/parks/01?rider=0', origin, 404],
     ['/v1/parks/1?rider=5', origin, 400],
     ['/v1/parks/1?rider=1&rider=2', origin, 400],
@@ -74,6 +76,19 @@ test('health and allowlist restrict production to two website origins, eleven pa
     response.resume()
     assert.equal(response.statusCode, status)
   }
+})
+
+test('Glass Reef, Sky Fair and Tilt City have independent rosters', async t => {
+  const reef = connect(t, 11)
+  const fair = connect(t, 12)
+  const tilt = connect(t, 13)
+  await until(() => reef.players.length && fair.players.length && tilt.players.length)
+  assert.equal(tilt.id,1)
+  assert.equal(tilt.players.length,1)
+  assert.equal(reef.id, 1)
+  assert.equal(fair.id, 1)
+  assert.equal(reef.players.length, 1)
+  assert.equal(fair.players.length, 1)
 })
 
 test('Ion Spire relays a rooftop pose between guests', async (t) => {
@@ -184,4 +199,45 @@ test('extended poses in After Hours parks coexist with original packets', async 
     const pose = { ...frame.pose, p: { ...p, ...invalid } }
     assert.equal(parsePose(stringify({ ...frame, pose })), null)
   }
+})
+
+test('menu observers see counts across rooms without receiving poses or using a seat', async t => {
+  const a = connect(t, 7, 1)
+  await until(() => a.id)
+  const watch = () => {
+    const socket = new WebSocket(base + '/v1/presence', { origin })
+    const packets = []
+    socket.on('message', data => packets.push(JSON.parse(data)))
+    t.after(() => socket.close())
+    return { socket, packets }
+  }
+  const first = watch(), second = watch()
+  const counts = Array(11).fill(0), extraCounts = [0,0,0]
+  counts[7] = 1
+  await until(() => first.packets.length && second.packets.length)
+  for (const viewer of [first, second]) {
+    assert.deepEqual(viewer.packets, [{type:'presence',counts,extraCounts}])
+  }
+  const b = connect(t, 7, 2), c = connect(t, 8)
+  await until(() => b.id && c.id && first.packets.length === 3 && second.packets.length === 3)
+  counts[7] = 2
+  counts[8] = 1
+  assert.deepEqual(first.packets.at(-1),{type:'presence',counts,extraCounts})
+  assert.equal(b.id, 2)
+  assert.equal(c.id, 1)
+  b.socket.send(stringify(packet))
+  await until(() => a.poses.length === 1)
+  const closed = once(second.socket, 'close')
+  second.socket.send(stringify(packet))
+  assert.equal((await closed)[0], 1008)
+  b.socket.close()
+  await until(() => first.packets.at(-1).counts?.[7] === 1)
+  assert.equal(first.packets.length, 4)
+  assert.equal(first.packets.at(-1).counts[8], 1)
+  const newRoom = connect(t, 13)
+  await until(() => newRoom.id && first.packets.at(-1).extraCounts?.[2] === 1)
+  assert.equal(first.packets.at(-1).counts.length, 11, 'legacy clients require exactly eleven entries')
+  assert.deepEqual(first.packets.at(-1).extraCounts,[0,0,1])
+  assert.equal(a.poses.length, 1)
+  assert.equal(c.poses.length, 0)
 })

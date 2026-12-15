@@ -9,7 +9,7 @@ const browser=await chromium.launch({args:['--enable-unsafe-swiftshader']})
 const errors=[]
 try {
   const indices=process.argv.slice(2).map(Number)
-  for(const i of indices.length?indices:[10,9,8,2,6,7]){
+  for(const i of indices.length?indices:[10,9,8,2,6,7,11,12,13]){
     const p=await browser.newPage({viewport:{width:1100,height:660},offline:true})
     p.on('pageerror',e=>errors.push(e.message))
     p.on('console',m=>{if(['error','warning'].includes(m.type())&&!/ReadPixels/.test(m.text())) errors.push(m.text().slice(0,300))})
@@ -44,8 +44,11 @@ try {
       await click('close')
       await p.click('.pick[data-idx="1"]')
       await p.waitForTimeout(230)
-      assert.equal(await p.locator('.locations button').count(),11)
+      assert.equal(await p.locator('.locations button').count(),14)
       assert.equal(await p.locator('.locations [data-value="10"] strong').textContent(),'Ion Spire')
+      assert.equal(await p.locator('.locations [data-value="11"] strong').textContent(),'Glass Reef')
+      assert.equal(await p.locator('.locations [data-value="12"] strong').textContent(),'Sky Fair')
+      assert.equal(await p.locator('.locations [data-value="13"] strong').textContent(),'Tilt City')
       await shot('parks')
       await click('close')
     }

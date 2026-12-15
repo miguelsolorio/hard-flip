@@ -1,6 +1,33 @@
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
 import assert from 'node:assert/strict'
+import { windClock } from '../src/windArt.js'
+
+// A second installation must share both the current pose and elapsed time
+// without losing the underlying ride's frame or changing its receiver.
+{
+  const ride = {
+    phase: 7,
+    getFrame() { return this.phase },
+    setFrame(phase) { this.phase = phase },
+  }
+  const park = { ride, animated: [] }
+  const poses = []
+  windClock(park, time => { poses[0] = time })
+  const tick = dt => park.animated.forEach(update => update(dt))
+  tick(.5)
+  const frame = ride.getFrame()
+  windClock(park, time => { poses[1] = time })
+  assert.deepEqual(poses, [.5, .5])
+  ride.phase = 8
+  tick(.25)
+  assert.deepEqual(poses, [.75, .75])
+  assert.deepEqual(ride.getFrame(), [.75, 8])
+  ride.setFrame(frame)
+  tick(0)
+  assert.deepEqual(poses, [.5, .5])
+  assert.equal(ride.phase, 7)
+}
 
 const server = await createServer({ server: { host: '127.0.0.1', hmr: false } })
 await server.listen()

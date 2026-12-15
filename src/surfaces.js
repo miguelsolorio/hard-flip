@@ -1,4 +1,6 @@
+import { tiltLacquer } from './tiltLacquer.js'
 import * as T from 'three'
+import { halfpipeArt } from './halfpipeArt.js'
 
 // A repeatable 12m square of paired wheel tracks. The mask affects roughness
 // as well as color, so rub marks remain visible looking towards the sun.
@@ -95,6 +97,20 @@ vec2 aa=max(fwidth(q)*.5,vec2(.0005));
 float seam=max(coverage(joint.x,.006,aa.x),coverage(joint.y,.006,aa.y));
 float tone=panelTone(floor(cell));
 float tracks=texture2D(wheels,q/12.).r;
+#ifdef OPENING
+// The two halves of the print face each other across the starting lane.
+// Keep the filtering footprint away from the neighbouring panel.
+vec2 graphic=vec2((wallArt.x-.5)*.79+.5,(wallArt.y-.038)*1.125);
+vec2 sampleAt=clamp(graphic,.03,.97);
+sampleAt.y = .5*sampleAt.y + (surfacePoint.x<0. ? .5 : 0.);
+vec3 ink=texture2D(graffiti,sampleAt).rgb;
+vec2 edgeDistance=min(graphic,1.-graphic);
+float fringe=min(edgeDistance.x*2.7,edgeDistance.y);
+float spray=smoothstep(.005,.094,fringe+.11*(scratch-.48)+.18*(stain-.44));
+spray*=smoothstep(0.,.012,fringe);
+float opacity=spray*smoothstep(.0,.26,scratch*.64+.36*stain)*(.99-tracks*.27);
+diffuseColor.rgb=mix(diffuseColor.rgb,ink*1.32,opacity);
+#else
 vec2 graphic=vec2(wallArt.x,(wallArt.y-.055)*1.36);
 vec3 ink=texture2D(graffiti,clamp(graphic,.001,.999)).rgb;
 vec2 border=min(graphic,1.-graphic);
@@ -107,6 +123,7 @@ vec2 badgeUV=vec2((wallArt.x-.5-sign(wallArt.x-.5)*.62)*5.,(wallArt.y-.54)*6.)+.
 float stamp=texture2D(crest,clamp(badgeUV,.0,1.)).a;
 stamp*=smoothstep(.24,.48,stain*.4+scratch*.6);
 diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.019,.026,.038),stamp*.76);
+#endif
 diffuseColor.rgb*=1.+tone*.22-.7*tracks;
 diffuseColor.rgb*=1.-.63*seam-.18*exp(-min(joint.x,joint.y)*26.);
 float plate=1.-smoothstep(.267-aa.y,.272+aa.y,q.y);
@@ -144,7 +161,7 @@ export function materialsFor(index, assets, register, canvas, title) {
     screen = { value: new T.Vector2() }
   const wheels = { value: wheelMask(canvas) }
   const crest = { value: stencil(canvas, index, title) }
-  function surface(kind) {
+  function surface(kind, print) {
     const ground = kind === 'floor',
       strip = kind === 'paint',
       ramp = kind === 'pipe'
@@ -154,6 +171,7 @@ export function materialsFor(index, assets, register, canvas, title) {
       object = solid || metal
     const mural = kind === 'mural'
     const mirror = night && ground
+    const lacquer = ground && title === 'TILT CITY' ? tiltLacquer(canvas) : null
     const strength = wood ? 0.38 : night ? 0.32 : 0.48
     const mat = register(
       new T.MeshStandardMaterial({
@@ -172,17 +190,19 @@ export function materialsFor(index, assets, register, canvas, title) {
     // The closed banks now have consistent outward winding. Shadow only their
     // far face so grazing sun does not stripe the bottom of the transition.
     if (ramp) mat.shadowSide = T.BackSide
-    mat.customProgramCacheKey = () => kind + index
+    mat.customProgramCacheKey = () => kind + index + (print ? '-opening' : lacquer ? '-lacquer' : '')
     mat.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, {
         grime: { value: assets.grit },
-        graffiti: { value: assets.paint },
+        graffiti: { value: print || assets.paint },
         wheels,
         crest,
         contact,
         reflection,
         screen,
       })
+      if (print) shader.defines.OPENING = 1
+      if (lacquer) shader.uniforms.lacquer = { value: lacquer }
       shader.vertexShader =
         'varying vec3 surfacePoint;\n' +
         (ramp ? 'attribute vec2 artwork; varying vec2 wallArt;\n' : '') +
@@ -194,6 +214,7 @@ export function materialsFor(index, assets, register, canvas, title) {
         `
       varying vec3 surfacePoint;
       uniform sampler2D grime,contact,reflection,graffiti,wheels,crest;
+      ${lacquer ? 'uniform sampler2D lacquer;' : ''}
       uniform vec2 screen;
       ${ramp ? 'varying vec2 wallArt;' : ''}
       ${ramp || ground ? jointFunctions : ''}
@@ -244,6 +265,12 @@ export function materialsFor(index, assets, register, canvas, title) {
         `
             : ''
         }
+        ${lacquer ? `
+          vec4 silk = texture2D(lacquer,vec2(.5)+p*vec2(1./48.,-1./64.));
+          float chip = smoothstep(.19,.33,scratch)*.95;
+          diffuseColor.rgb *= vec3(.31,.48,.79);
+          diffuseColor.rgb = mix(diffuseColor.rgb, silk.rgb*(.67+.6*wear), chip*silk.a);
+        ` : ''}
         ${ground ? paving : ramp ? transition : ''}
         ${mirror ? 'diffuseColor.rgb*=mix(1.,.4,wet);' : ''}
       `,
@@ -259,7 +286,7 @@ export function materialsFor(index, assets, register, canvas, title) {
             '#include <metalnessmap_fragment>',
             '#include <metalnessmap_fragment>\nmetalnessFactor=mix(metalnessFactor,.69,hardware);',
           )
-          .replace('#include <opaque_fragment>', (mirror ? puddleLight : '') + '\n#include <opaque_fragment>')
+          .replace('#include <opaque_fragment>', (mirror && !title ? puddleLight : '') + '\n#include <opaque_fragment>')
     }
     return mat
   }
@@ -269,6 +296,7 @@ export function materialsFor(index, assets, register, canvas, title) {
     slab,
     planks: index === 1 ? surface('planks') : slab,
     pipeWall: surface('pipe'),
+    openingWall: !title && assets.fauna && surface('pipe', halfpipeArt(canvas, assets.fauna, index)),
     mural: surface('mural'),
     floor: surface('floor'),
     stripes: surface('paint'),

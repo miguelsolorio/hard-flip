@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { createServer } from 'vite'
 Object.defineProperty(globalThis, 'localStorage', { value: { getItem:()=>null, setItem:()=>{} }, configurable:true })
 const vite = await createServer({ configFile:false, server:{middlewareMode:true,hmr:false,watch:null}, optimizeDeps:{noDiscovery:true} })
-const { joinPark, leavePark, setOnline, publishPose } = await vite.ssrLoadModule('/src/network.js')
+const { joinPark, leavePark, setOnline, publishPose, watchPresence } = await vite.ssrLoadModule('/src/network.js')
 await vite.close()
 let now = 0, tick, retry, state
 const sockets = [], removed = []
@@ -113,6 +113,55 @@ try {
   assert.equal(active.readyState,3)
   assert.equal(tick,null)
   assert.equal(retry,null)
+  setOnline(true)
+  let counts
+  const stop=watchPresence(2, value=>counts=value)
+  const menu=sockets.at(-1)
+  menu.receive({type:'presence',counts:[0,8]})
+  assert.deepEqual(counts,[0,8])
+  const refresh=tick
+  for (let i=1;i<=4;i++) {
+    menu.receive({type:'presence',counts:[i,8]})
+    assert.equal(tick,refresh,'busy parks must not defer the snapshot timer')
+  }
+  tick()
+  assert.deepEqual(menu.sent,['counts'])
+  retry.fn()
+  assert.equal(counts,null,'silence clears the previous counts')
+  assert.equal(tick,null)
+  retry.fn()
+  for(const invalid of [[1], [1,-1], [1,9], [0,1.5], ['1',2]]) {
+    sockets.at(-1).receive({type:'presence',counts:invalid})
+    assert.equal(counts,null)
+    assert.equal(sockets.at(-1).readyState,3)
+    retry.fn()
+  }
+  sockets.at(-1).receive({type:'presence',counts:[1,2]})
+  menu.receive({type:'presence',counts:[0,0]})
+  assert.deepEqual(counts,[1,2],'ignore an old menu socket')
+  stop()
+  assert.equal(counts,null)
+  assert.equal(sockets.at(-1).readyState,3)
+  assert.equal(retry,null)
+  const original = Array(11).fill(0)
+  const extended = watchPresence(14,value=>counts=value)
+  const directory = sockets.at(-1)
+  directory.receive({type:'presence',counts:original})
+  assert.deepEqual(counts,original,'unknown rooms on a legacy relay stay absent')
+  directory.receive({type:'presence',counts:original,extraCounts:[2,1,8]})
+  assert.deepEqual(counts,[...original,2,1,8])
+  for (const extraCounts of [[0],null,[2,9,0],[1,2,'3']]) {
+    sockets.at(-1).receive({type:'presence',counts:original,extraCounts})
+    assert.equal(counts,null)
+    assert.equal(sockets.at(-1).readyState,3)
+    retry.fn()
+  }
+  extended()
+  const originalClient=watchPresence(11,value=>counts=value)
+  sockets.at(-1).receive({type:'presence',counts:original,extraCounts:[2,1,8]})
+  assert.deepEqual(counts,original)
+  originalClient()
+  console.log('Menu presence validation, expiry, reconnect and teardown passed')
   console.log('Legacy and extended poses, heartbeat expiry, bounded backoff, solo suppression, recovery and teardown passed')
 } finally {
   leavePark()

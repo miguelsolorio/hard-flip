@@ -12,4 +12,7 @@ export const locations = [
   { name: 'Dead Air FM', detail: 'Turntables · Studio 88', light: 2 },
   { name: 'The Foldout', detail: 'Secret · Hard Flip Press', light: 0 },
   { name: 'Ion Spire', detail: 'High-rise · Neo Seoul', light: 2 },
+  { name: 'Glass Reef', detail: 'Ocean lab · Palau', light: 2 },
+  { name: 'Sky Fair', detail: 'Fiesta · Albuquerque, NM', light: 1 },
+  { name: 'Tilt City', detail: 'Arcade · Chicago, IL', light: 2 },
 ]

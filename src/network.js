@@ -140,3 +140,61 @@ export function joinPark(engine, park, rider, status) {
   }
   connect()
 }
+
+// The directory sends an initial snapshot and pushes changes. A periodic
+// refresh also reclaims silent riders and detects a dead connection.
+export function watchPresence(parkCount, update) {
+  let socket, timer, interval, retry = 3000
+  function close() {
+    clearTimeout(timer)
+    clearInterval(interval)
+    interval = undefined
+    if (socket) {
+      socket.onclose = socket.onmessage = null
+      socket.close(1000)
+      socket = undefined
+    }
+    update(null)
+  }
+  function lost() {
+    close()
+    timer = setTimeout(connect, retry)
+    retry = Math.min(120000, retry * 2)
+  }
+  function refresh() {
+    if (socket.readyState !== WebSocket.OPEN) return lost()
+    socket.send('counts')
+    timer = setTimeout(lost, 10000)
+  }
+  function connect() {
+    try {
+      socket = new WebSocket(relay.replace(/\/$/, '') + '/v1/presence')
+    } catch {
+      return lost()
+    }
+    timer = setTimeout(lost, 10000)
+    socket.onclose = lost
+    socket.onmessage = ({data}) => {
+      if (typeof data !== 'string' || data.length > 512) return lost()
+      let msg
+      try { msg = JSON.parse(data) } catch { return lost() }
+      if (msg?.type !== 'presence' || !Array.isArray(msg.counts)) return lost()
+      // Old relays list the original eleven parks. Missing rooms are unknown,
+      // not empty. New relays append their counts outside the legacy array.
+      const expanded = msg.counts.length === 11 && parkCount > 11
+      let counts = msg.counts
+      if (expanded && msg.extraCounts !== undefined) {
+        if (!Array.isArray(msg.extraCounts) || counts.length + msg.extraCounts.length !== parkCount) return lost()
+        counts = counts.concat(msg.extraCounts)
+      } else if (!expanded && counts.length !== parkCount) return lost()
+      if (!counts.every(n => Number.isInteger(n) && n >= 0 && n <= 8)) return lost()
+      clearTimeout(timer)
+      retry = 3000
+      // Activity in a busy park must not defer cleanup in quieter ones.
+      interval ??= setInterval(refresh, 25000)
+      update(counts)
+    }
+  }
+  connect()
+  return close
+}

@@ -74,3 +74,23 @@ export function drawGuests(markers) {
     label.style.opacity = p.alpha ?? 1
   }
 }
+
+// Refresh only the numbers. Rebuilding the picker would steal focus and
+// reset the scroll position while someone is choosing a park.
+export function showPresence(counts) {
+  const total = counts?.reduce((sum, n) => sum + n, 0)
+  const players = total == null ? '' : total === 1 ? '1 player' : total + ' players'
+  for (const el of document.querySelectorAll('[data-total]')) {
+    el.hidden = !counts
+    el.textContent = players
+  }
+  for (const el of document.querySelectorAll('[data-park-count]')) {
+    const n = counts?.[el.dataset.parkCount]
+    el.hidden = n == null
+    if (el.hidden) continue
+    const full = n === 8
+    el.dataset.status = full ? 'full' : n ? 'busy' : 'empty'
+    el.querySelector('em').textContent = full ? 'Full' : n + ' / 8'
+    el.setAttribute('aria-label', n + ' of 8 players online' + (full ? ', park full' : ''))
+  }
+}

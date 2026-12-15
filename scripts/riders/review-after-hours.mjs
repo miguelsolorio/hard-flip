@@ -34,6 +34,7 @@ try {
     const T = await import(dep)
     const { createRiderPool } = await import('/src/riderModel.js')
     const { createSkater } = await import('/src/skater.js')
+    await (await import('/src/deckArt.js')).loadDeckArt()
     const scene = new T.Scene()
     const light = (color, power, x, y, z) => {
       const sun = new T.DirectionalLight(color, power)

@@ -1,3 +1,5 @@
+import { windClock } from './windArt.js'
+import { freightAir } from './freightAir.js'
 import { coachwork } from './vehicles.js'
 import { Group, AdditiveBlending } from 'three'
 
@@ -10,7 +12,7 @@ const tile = (u, v) => [[0, 0], [u, 0], [u, v], [0, v]]
 // the storage aisles. Only the ceiling layer is hidden for the overhead map.
 export function warehouse(kit) {
   const { canvas, lit, unlit, panel, rect, box, rod, poly, solid, metal, light, decal, glow,
-    scene, flush, animated, rand, solids, heightAt, registerHeight, addRail } = kit
+    scene, flush, rand, solids, heightAt, registerHeight, addRail } = kit
   const ribs = lit(canvas(512, 512, (g) => {
     g.fillStyle = '#a7b4b5'
     g.fillRect(0, 0, 512, 512)
@@ -363,7 +365,7 @@ export function warehouse(kit) {
       }
     }
   }
-  flush(roof)
+  const ventilate = freightAir(kit, roof)
   // The motor trolley and its cable block run together on the crane tracks.
   const trolley = new Group()
   roof.add(trolley)
@@ -381,8 +383,9 @@ export function warehouse(kit) {
     last = p
   }
   flush(trolley)
-  let time = 0
-  trolley.position.x = 16
-  animated.push((dt) => { trolley.position.x = 16 + 4.5 * Math.sin((time += dt) * .49) })
+  windClock(kit, time => {
+    trolley.position.x = 16 + 4.5 * Math.sin(time * .49)
+    ventilate(time)
+  })
   roof.traverse((mesh) => { mesh.castShadow = false })
 }

@@ -1,3 +1,5 @@
+import { cinema } from './mercerMarquee.js'
+import { windClock } from './windArt.js'
 import { parkedCars } from './vehicles.js'
 import { Group, DoubleSide, MeshStandardMaterial } from 'three'
 
@@ -214,7 +216,7 @@ function materials({ canvas, lit, unlit, rand, register }) {
 
 export function city(kit) {
   const { rod, panel, rect, box, poly, light, metal, slab, stripes, solid, mural, decal, glow,
-    scene, flush, rand, animated, solids, posts, registerHeight, addRail } = kit
+    scene, flush, rand, solids, posts, registerHeight, addRail } = kit
   const { walls, store, signs, air, display, reflection } = materials(kit)
   function sign(x, y, z, w, h, a, i) {
     panel(x, y, z, w, h, a, 0xffffff, signs, uv(0.99, 0.121, 0.005, (7 - i) / 8 + 0.002))
@@ -271,7 +273,9 @@ export function city(kit) {
     tank(6.3, 7.62, 2.03, steel, 0.02)
   }
 
-  function block(x, z, w, d, floors, id) {
+  let lamps
+  function block(x, z, w, d, floors, id, theater) {
+    if (theater) lamps = cinema(kit, x-w/2, z+d/2, reflection)
     const height = floors * 3.32 + 4.5
     const tint = bricks[id % bricks.length]
     const frame = id % 2 ? 0x4d3e3c : 0x95816e
@@ -329,6 +333,8 @@ export function city(kit) {
       const stone = [0xd9bfa1, 0xb58c72, 0xcac4b8][id % 3]
       for (let j = 0; j < floors; j++) for (let i = 0; i < bays; i++) {
         const u = (i + .5) * bay - width / 2
+        if (theater && face === 0 && (j < 2 || (i === 1 && j < 6))) continue
+        if (theater && face === 1 && u > 0 && j < 2) continue
         const y = 4.5 + 3.32 * j
         const sill = y + .48, head = y + 2.94
         const half = bay * .365
@@ -362,6 +368,7 @@ export function city(kit) {
       const count = Math.max(1, Math.round(width / 8))
       const span = width / count
       for (let i = 0; i < count; i++) {
+        if (theater && (face === 0 || (face === 1 && i === count-1))) continue
         const k = (id * 3 + face * 2 + i) % 8
         const u = -width / 2 + span * (i + 0.5)
         // Re-use the printed shop tile on separate planes, with a recessed
@@ -414,7 +421,7 @@ export function city(kit) {
       beam(0,height+.92,-.06,width+.15,.085,.38,0xc8b29a)
       if (id % 2) for (let j=0;j<width-1;j++)
         beam(j+.6-width/2,height-.07,.269,.24,.29,.21,0xa08673)
-      if ((id + face) % 3 === 0) {
+      if ((id + face) % 3 === 0 && !(theater && face === 0)) {
         // Multi-storey fire escapes stop above the shop canopy.
         for (let j = 0; j < Math.min(floors, 5); j++) {
           const y = 4.97 + j * 3.32
@@ -478,7 +485,7 @@ export function city(kit) {
       const w = [7.5, 7.9, 8.1, 7.2][i % 4]
       const d = taxi ? 16 : 21 + (i % 4)
       const floors = [5, 7, 3, 6, 4, 2, 8][i % 7]
-      block(x, z + (taxi ? -4 : 0), w, d, floors, i)
+      block(x, z + (taxi ? -4 : 0), w, d, floors, i, x === 25 && z === -60)
       if (taxi) cab(x + 1.85, z + 9.3)
       else if (i % 4 === 0) {
         const u = x + 4.47
@@ -756,6 +763,7 @@ export function city(kit) {
   coachGlass.emissiveMap = coachGlass.map
   coachGlass.emissive.setScalar(.64)
   const train = new Group()
+  train.name = 'Mercer express'
   overhead.add(train)
   for (let i = -2; i <= 2; i++) {
     const x = i * 17.82
@@ -792,9 +800,9 @@ export function city(kit) {
     }
   }
   flush(train)
-  train.position.x = -14
-  animated.push((dt) => {
-    train.position.x += dt * 14.5
-    if (train.position.x > 275) train.position.x -= 550
+  // Evaluate both the express and the marquee at Pocket Filmer’s playhead.
+  windClock(kit, time => {
+    train.position.x = (261 + time * 14.5) % 550 - 275
+    lamps?.(time)
   })
 }

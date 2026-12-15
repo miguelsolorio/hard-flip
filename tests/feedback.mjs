@@ -156,5 +156,42 @@ try {
     assert.match(await p.locator('.pick[data-idx="1"]').innerText(),/Pacific Park/i)
     console.log(feature,'→',spot,'and back')
   }
+  // The first confirm should enter the highlighted feature directly.
+  await tap(11)
+  await checkFocus('.featureCard[data-idx="0"]')
+  await tap(0)
+  await p.waitForSelector('#world:visible')
+  assert.equal(await p.locator('#miniMap b').textContent(), 'Halfpipe')
+  await click('pause')
+  await click('end')
+  await click('home')
+  // Reject only this cover write. It remains downloadable in this session.
+  await p.evaluate(()=>{
+    const set=Storage.prototype.setItem
+    Storage.prototype.setItem=function(key,value){
+      if(key==='hf:cover12') throw new DOMException('Full','QuotaExceededError')
+      return set.call(this,key,value)
+    }
+  })
+  await click('features')
+  await p.locator('.featureCard:has-text("Sun ring")').click()
+  await p.waitForSelector('#world:visible')
+  await p.keyboard.down('w')
+  await p.waitForFunction(()=>document.querySelector('#banner').textContent.includes('Temporary cover'))
+  await p.keyboard.up('w')
+  await click('pause')
+  await click('film')
+  await p.click('#filmer button:has-text("Use as cover")')
+  assert.match(await p.locator('#filmer [role=status]').textContent(),/Temporary cover · Save before leaving/)
+  await p.click('#filmer button:has-text("Resume")')
+  await click('pause')
+  await click('press')
+  assert.match(await p.locator('dialog').innerText(),/temporary/i)
+  await p.click('[data-action="issue"][data-idx="12"]')
+  const [file]=await Promise.all([p.waitForEvent('download'),click('saveIssue')])
+  assert.equal(file.suggestedFilename(),'Hard-Flip-13.webp')
+  assert.equal(await file.failure(),null)
+  assert.equal(await p.evaluate(()=>localStorage.getItem('hf:cover12')),null)
+  console.log('Controller quick launch and temporary cover download passed')
   assert.deepEqual(errors,[])
 } finally { await b.close() }

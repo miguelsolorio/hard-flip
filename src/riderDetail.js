@@ -173,17 +173,41 @@ export const tailoring = `
 
   // The sleeve patterns run perpendicular to the upper arm in the bind pose.
   float seam=riderIndex==0 ? y-.93*x-1.003 : y-.84*x-1.128;
-  float cuff=smoothstep(.212,.249,x)*fabric;
+  float cuff=smoothstep(.18,.211,x)*fabric;
   float aa=max(.0007,fwidth(seam)*.58);
   float band=1.-smoothstep(.006,.006+aa,abs(seam-.015));
   float piping=1.-smoothstep(.0017,.0017+aa,abs(seam-.031));
-  if(riderIndex==1){
+  if(persona==1){
     float jersey=smoothstep(.054,.19,base.r-base.b);
-    base=mix(base,vec3(.92,.79,.58)*(.63+.36*base.r),jersey*cuff*(.87*band+.69*piping));
+    float stripe=1.-smoothstep(.029,.029+aa,abs(seam-.044));
+    // Plum raglan panels and a cream chevron follow the rounded shoulder.
+    float raglan=x-.48*(1.44-y)-.088;
+    float edge=max(.001,fwidth(raglan)*.52);
+    float shoulder=smoothstep(.079,.087,x)*smoothstep(1.34,1.38,y)*(1.-smoothstep(1.45,1.47,y));
+    float body=max(fabric,shoulder)*jersey*smoothstep(1.133,1.15,y)*(1.-smoothstep(1.46,1.48,y));
+    float contrast=max(stripe*cuff,body*smoothstep(0.,edge,raglan));
+    base=mix(base,vec3(.046,.013,.078)*(.74+.36*base.r+.25*crease),contrast);
+    float trim=min(abs(raglan+.009),abs(hem-.021));
+    base=mix(base,vec3(.99,.83,.6)*(.81+.2*crease),body*(1.-smoothstep(.004,.004+edge,trim)));
+    base=mix(base,vec3(.99,.83,.6)*(.74+.31*base.r),jersey*cuff*(.97*band+.85*piping));
+    float wash=(1.-smoothstep(.32,.882,y))*fabric;
+    base=mix(base,base*vec3(.23,.25,.43)+.012*max(0.,ridge),wash*.94);
   } else if(riderIndex==0){
-    base+=cuff*piping*.026;
-  } else {
+    float edge=abs(seam-.057);
+    float stripe=1.-smoothstep(.017,.017+aa,edge);
+    base=mix(base,vec3(.95,.136,.015)*(.9+.2*crease),cuff*stripe);
+    base=mix(base,vec3(.92,.76,.53),cuff*piping*.87);
+  } else if(riderIndex==2) {
     float ribbing=(1.-smoothstep(.016,.024,abs(hem-.005)))*(1.-smoothstep(.002,.005,fwidth(rest.x)));
     base*=1.+ribbing*fabric*.17*sin(rest.x*1520.);
+    // Curved, staggered racing stripes wrap each arm above the elbow.
+    float sleeve=x-.42*(y-1.29)+.08*(z+.08);
+    float filterW=max(.0007,.58*fwidth(sleeve));
+    float outer=smoothstep(.26,.284,x)*smoothstep(1.06,1.11,y)*fabric;
+    float pair=min(abs(sleeve-.385),abs(sleeve-.415)+.009);
+    float trims=1.-smoothstep(.016,.016+filterW,pair);
+    base=mix(base,vec3(.55,.96,.082)*(.78+.2*crease),outer*trims);
+    float shadow=1.-smoothstep(.017,.017+filterW,abs(sleeve-.344));
+    base=mix(base,vec3(.053,.098,.83)*(.79+.28*crease),outer*shadow*.87);
   }
 `

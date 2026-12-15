@@ -252,3 +252,36 @@ for (const side of ['KeyA', 'KeyD']) {
   game.dispose()
 }
 console.log('Obstacle contacts, bail slides, ollies, grinds and tabletop landings passed for all riders')
+
+// Chord boxes made the lens snap and allowed a wallride in empty space beside
+// round features. Check the same radial surface at axial and oblique headings.
+{
+  const {createObstacles}=await import('../src/obstacles.js')
+  for (const radius of [2.78,3.03]) {
+    const drum={x:0,z:0,h:4.1,w:radius*2,d:radius*2,radius}
+    const obstacles=createObstacles({rails:[],solids:[drum],heightAt:()=>0})
+    for (let i=0;i<36;i++) {
+      const a=i*Math.PI/18, nx=Math.sin(a), nz=Math.cos(a)
+      const s={mode:'ride',x:nx*(radius+.52),y:0,z:nz*(radius+.52)}
+      const hit=obstacles.contact(s,nx*(radius+.4),nz*(radius+.4),false,false,0)
+      assert.ok(hit && Math.abs(hit.depth-.06)<1e-6)
+      assert.ok(Math.abs(hit.nx-nx)<1e-6 && Math.abs(hit.nz-nz)<1e-6)
+      assert.equal(obstacles.contact(s,s.x,s.z,false,false,0),undefined)
+      const eye={x:nx*(radius+2.25),y:0,z:nz*(radius+2.25)}
+      assert.ok(Math.abs(obstacles.cameraLimit(eye,-nx*4,-nz*4)-.5)<1e-6)
+      assert.equal(obstacles.cameraLimit(eye,nz*4,-nx*4),1)
+      assert.equal(obstacles.cameraLimit({...eye,y:5},-nx*4,-nz*4),1)
+      const lip={x:nx*(radius+.24),y:0,z:nz*(radius+.24)}
+      assert.equal(obstacles.cameraLimit(lip,-nx*4,-nz*4),0)
+      assert.equal(obstacles.cameraLimit(lip,nx*4,nz*4),1)
+    }
+  }
+  const drums=createObstacles({rails:[],heightAt:()=>0,solids:[
+    {x:0,z:5,w:6,d:6,h:4,radius:3,onBump(){}},
+    {x:0,z:4,w:.5,d:.5,h:4}
+  ]})
+  const eye={x:0,y:0,z:0}
+  assert.equal(drums.cameraLimit(eye,0,5),.35)
+  assert.ok(Math.abs(drums.cameraLimit(eye,0,5,true)-.7)<1e-9)
+}
+console.log('Round exhibits and bumpers passed 72 contact and camera approaches')

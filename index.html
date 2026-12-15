@@ -16,14 +16,15 @@
     <main id="home">
       <div class="art"></div>
       <div class="toolbar">
-        <button id="onlineToggle" class="chip" data-action="online" aria-label="Online multiplayer" hidden>
+        <button id="onlineToggle" class="chip" data-action="online" aria-label="Online multiplayer" aria-describedby="onlineTotal" hidden>
           <kbd class="padOnly">LB</kbd><i data-icon="UsersRound"></i><span>Online</span>
+          <b id="onlineTotal" data-total hidden></b>
         </button>
         <button class="chip pressChip" data-action="press" aria-label="Cover shots" title="Cover shots · Career">
           <i data-icon="BookOpen"></i><span>Cover shots</span>
         </button>
-        <button class="chip" data-action="features" aria-label="45 features" title="45 features">
-          <i data-icon="LayoutGrid"></i><span>45 features</span>
+        <button class="chip" data-action="features">
+          <i data-icon="LayoutGrid"></i><span>Features</span>
         </button>
         <button class="chip" data-action="guide"><i data-icon="Gamepad2"></i><span>Controls</span></button>
         <button class="chip sound" data-action="sound" title="Sound &amp; radio" aria-label="Sound &amp; radio">
@@ -87,9 +88,11 @@
           <div><i></i></div>
           <span></span>
         </div>
-        <div id="combo"></div>
+        <div id="trickReadout">
+          <div id="combo"></div>
+          <div id="quality" hidden></div>
+        </div>
         <div id="banner"></div>
-        <div id="quality" hidden></div>
         <button id="markerRetry" data-action="retryMarker" hidden>Retry marker</button>
         <div id="coach" hidden>
           <b>3× combo</b>

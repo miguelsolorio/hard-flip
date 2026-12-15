@@ -35,7 +35,7 @@ function furniture(k, site, foliage) {
     accent = n % 2 ? style.line : style.accent
   const frame = [0x225660, charcoal, 0x273356, 0x253d60, iron, 0x20443a, 0x312356, iron, charcoal, 0x193451][
     location
-  ]
+  ] ?? style.iron
   function bench(u, v, back) {
     const l = 2.24
     shadow(u, v, l * 1.68, 1.2)
@@ -142,16 +142,16 @@ function furniture(k, site, foliage) {
   // Press stock, lashing straps on low freight pallets, or a road case
   // with corner protectors, a recessed handle and a row of lit VU meters.
   function equipment(u, v, l, d) {
-    const studio = location === 8,
+    const consoleCase = [8,11,13].includes(location),
       paper = location === 9
     const h = 0.62 + 0.16 * (n % 5)
-    const c = paper ? 0xefe4c5 : studio ? 0x21222a : [0x40686c, 0x9e5233, 0x71634e, 0x556257][n % 4]
+    const c = paper ? 0xefe4c5 : consoleCase ? (location === 8 ? 0x21222a : frame) : [0x40686c, 0x9e5233, 0x71634e, 0x556257][n % 4]
     contact(u, v, l, d, h)
     shadow(u, v, l * 1.65, d * 1.75)
-    for (const i of [-1, 0, 1]) block(u + i * l * 0.41, 0.066, v, 0.16, 0.132, d, studio ? iron : 0x88522c)
-    block(u, 0.148, v, l, 0.068, d, studio ? nickel : 0xb47742)
+    for (const i of [-1, 0, 1]) block(u + i * l * 0.41, 0.066, v, 0.16, 0.132, d, consoleCase ? iron : 0x88522c)
+    block(u, 0.148, v, l, 0.068, d, consoleCase ? nickel : 0xb47742)
     block(u, h / 2 + 0.09, v, l, h - 0.18, d, c)
-    if (studio) {
+    if (consoleCase) {
       for (const s of sides) {
         block(u + s * (l / 2 - 0.036), h / 2 + 0.09, v, 0.08, h - 0.17, d + 0.036, nickel)
         block(u, h - 0.09, v + (s * d) / 2, l, 0.047, 0.041, nickel)
@@ -166,7 +166,7 @@ function furniture(k, site, foliage) {
           0.042,
           0.119 + 0.06 * Math.sin(n + i * 2),
           0.024,
-          i < 3 ? 0x31f7ad : 0xff605a,
+          i < 3 ? (location === 8 ? 0x31f7ad : style.line) : 0xff605a,
           light,
         )
       }
@@ -188,7 +188,7 @@ function furniture(k, site, foliage) {
     }
   }
   const end = length / 2
-  const inside = [4, 8, 9].includes(location)
+  const inside = [4, 8, 9, 11, 13].includes(location)
   if (inside || location === 7) {
     const rest = inside && (n % 3 === 0 || district === 12)
     const d = Math.min(1.52, width - 0.14),

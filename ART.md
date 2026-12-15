@@ -187,3 +187,50 @@ Run `node scripts/render-map.mjs` to refresh all map imagery, then `npm run buil
 The six outdoor city and campus settings use original, locally generated meshes. In `src/neighborhood.js`, quarter-circle corners, stepped wings and pitched roofs shape the coastal hotels and the two rooftop districts. The pier pavilions use radial fabric panels. Bellwood's classroom wings in `src/school.js` and the Pacific hotels share the procedural clay tiles in `src/roofTiles.js`. Mercer's rowhouses, bay windows, mansards and stepped towers are built in `src/city.js`. The sloping glazed crowns in `src/ionCity.js` follow rings of varying width and offset. These additions reuse the existing materials and local facade artwork. No new third-party assets or external generation services are involved.
 
 Reopen a park to regenerate the scenery. Run `node scripts/render-map.mjs 0 1 2 3 5 10` to refresh the relevant map images, followed by `npm run build` and `npm test`.
+
+## Fieldwork · Three halfpipe murals
+
+The built-in ImageGen tool generated the original three-strip texture atlas in one pass. The runtime asset is [public/fauna.webp](public/fauna.webp), encoded with `cwebp -q 91 -m 6 source.png -o public/fauna.webp`. Each panel uses a third of the atlas. The shader applies the park lighting, fasteners, wear and board tracks. No external artwork or trademarks were supplied.
+
+### Generation prompt
+
+Use case: illustration-story. Asset: a square game texture atlas for Hard Flip, an original arcade skate game. Fill the canvas with exactly THREE extremely wide strips of hand-painted street-art murals stacked vertically, each occupying precisely one third of the height and the full width, zero margins, no gutters, no whitespace. Each horizontal strip independent, level, full bleed. These are three original, richly illustrated 3:1 wall-paint texture maps, photographed dead front, unlit flat diffuse color, edge to edge. No scenes of skateparks or walls in perspective. No people, letters, logos, numbers or writing. In each strip a BIG central animal in motion with hard stylized dark ink contours, layered overlapping energy trails and bold silhouette surrounded by thematic smaller scenery. Original rebellious West Coast skate-zine graffiti, high contrast, limited vibrant silkscreen inks with authentic coarse stippled shading, distressed old paint and splatters, halftone shadows, hand-cut imperfect lines and little spray-paint stars. No frames.
+TOP THIRD from y 0% to 33.33%: fierce cream pelican, huge golden orange bill and outstretched wings soaring right through a curling turquoise Pacific wave, warm yellow sun, red-orange sunset stripes, silhouettes of palm trees and a pier, navy and teal shadows.
+MIDDLE THIRD from y 33.33% to 66.67%: fierce silver-gray racing pigeon in flight facing left, with brilliant iridescent teal and violet neck, eye surrounded by orange, dynamic black-tipped feathered wings stretching almost edge to edge. Brick-red midcentury Manhattan skyline and golden suspension bridge behind it dissolving into vermilion speed stripes against deep navy. Warm gold cream highlights.
+BOTTOM THIRD from y 66.67% to 100%: iconic oversized white and hot vermilion koi carp with gold eyes surging to the right through fluorescent cyan stylized splashes and fuchsia cherry blossoms over navy indigo with futuristic Japanese city lights. Hot pink and cyan neon energy. Keep ALL animals original. Each animal centered in its own third with clear anatomy. Every row should look hand-painted and spectacular on a moving halfpipe.
+
+## Fieldwork · Board series
+
+The built-in ImageGen tool generated the original printed deck set in one pass. The game reads [src/models/decks.webp](src/models/decks.webp), encoded with `cwebp -q 91 -m 6 source.png -o src/models/decks.webp`. From left to right the prints are Kai's lightning skull, Nova's gold star, Axel's snow leopard, Luz's alarm clock and Echo's film moth.
+
+### Generation prompt
+
+Use case: illustration-story. Create a landscape 5:4 aspect ratio game texture atlas, exactly FIVE equal-width contiguous VERTICAL panels side by side across the whole image. Every panel is a very tall narrow rectangle occupying one fifth of the total width, full bleed no margin no gap. Each panel is original skateboard underside silkscreen PRINT ART ONLY. Rectangular printed art backgrounds extend to all four edges. Do NOT draw any physical boards, board silhouettes, skateboard hardware, screws, holes, wheels, framing, text, numbers, letters or logos. Flat unlit high-contrast limited spot colors on each, gritty 1990s west-coast punk skate-zine illustration with hand-cut ink lines, dramatic rhythm, large bold iconic motifs, halftone shading, light distressed speckle, graphic detail, designed to read at small size. Every central motif confined to its own panel, surrounded by dynamic flowing graphics up and down. Keep focal motifs centered vertically exactly halfway up so they will remain visible between wheel trucks.
+Panel 1 leftmost (0–20% width): giant rebellious ivory lightning skull with deep black eye sockets and flaming orange and vermilion wings on deep black. Orange jagged lightning tail.
+Panel 2 (20–40%): lime shooting star with looping golden orange orbital trails, geometric stars and checkered victory stripes curling around a striking black and plum starburst, on intense turquoise.
+Panel 3 (40–60%): an original roaring white snow leopard head with electric blue spots, emerging from sharply angular violet and deep purple mountain peaks under an icy cyan moon. Ripped scratch marks.
+Panel 4 (60–80%): an oversized bright yellow vintage mechanical alarm clock with orange casing, hands only, no numerals, tiny wings, black and yellow industrial hazard chevrons and hot red sparks on dark petroleum green.
+Panel 5 (80–100%): surreal luminous cyan ghostly moth in flight with huge symmetrical pale wings bearing violet eye markings, swirling strips of unspooled photographic film jumping from the wings on deep midnight indigo. Bright pale stars.
+Five separate panels, all equal width. Sophisticated professional unbranded, spectacular craft, hard contrast. NO text.
+
+## Fieldwork · In-engine art and exports
+
+All three destination scenes use original procedural models, paths, canvas drawings and shaders in this project. Glass Reef combines animated manta fins and schools of fish with coral, translucent cylindrical tanks, inlaid lights and caustics. Sky Fair uses sculpted, striped balloon envelopes, rigging, a waving pilot, an open brass sun and layered desert mesas. Tilt City uses drawn pinball lacquer, curved metal wireforms, a spring-loaded bumper assembly, an illustrated planet and a working lamp chase and score display. The chrome ball reflects a painted room probe. The display changes live on the backglass. Park animation follows the recorded session clock so a paused replay can be scrubbed.
+
+The original halfpipe lettering, mounting hardware, edge wear and motion props are authored in `src/halfpipeArt.js` and `src/windArt.js`. The animal and board illustrations above are the two new generated inputs for this game. They use original subjects, with no third-party character or logo source. Canvas crops, wear and mipmaps are generated locally. The paths in `src/deckArt.js` describe individual grip-tape motifs in millimetres.
+
+The hawk pennants at Bellwood, the suspended fan housings at Freight 88 and the animated theater signs at Mercer St. use original canvas lettering, procedural geometry and animation in `src/schoolHawks.js`, `src/freightAir.js` and `src/mercerMarquee.js`. They share a clock with the Pocket Filmer. The manta projection in `src/reefEcho.js` reuses the original ray geometry with a sonar shader. The paper streamers in `src/skyFairFestival.js` follow seeded paths. The wink and starbursts in `src/tiltCabinetJackpot.js` share a drawn lamp sheet.
+
+The wardrobe art, hair, eyewear, headwear, fabric and skin shading and Echo's motion effects layer onto the project's existing rider sources. The base meshes, armatures, weight data and editable Blender files are unchanged. No additional external mesh or texture licenses are required. No runtime generation service is used.
+
+To refresh derived WebP art from the project root after installing development dependencies and Playwright Chromium, run the following commands. These render the same environments, characters and skateboard assemblies used during play.
+
+```sh
+node scripts/render-map.mjs 0 1 2 3 4 5 11 12 13
+node scripts/riders/review-after-hours.mjs portraits
+node scripts/riders/board-study.mjs boards --cards
+node scripts/riders/board-motion.mjs boards
+npm run build
+```
+
+The map export writes the aerial and spot views plus location cards to `src/maps/`. The rider exports refresh the Luz and Echo photos and the board strip in that directory. The board studies in `review/fieldwork/boards/` are inspection images only. Check five isolated prints, the top-down grip tape, and the kickflip frames before accepting replacements.

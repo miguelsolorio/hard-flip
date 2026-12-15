@@ -7,6 +7,9 @@ import { createFinish } from '../src/finish.js'
 // Camera offsets for the spot photos. Look down the approach, turning sideways
 // for obstacles whose silhouette is easier to recognize from across the line.
 const views = {
+  rayrail: [-7, 6, 22, 4], vent: [7, 9, 13, 1], hull: [12, 6, 16, 1.6],
+  thermal: [7, 6, 19, 3], tether: [7, 4, 18, 2], silk: [9, 7, 17, 1.5],
+  jackpot: [10, 9, 23, 2], orbit: [10, 9, 21, 2], flipper: [10, 9, 19, 1.2],
   pulse: [-7, 5, 7, 3], ferry: [8, 7, 4, 3], flux: [-7, 5, 1, 3], booster: [6, 6, 4, 3],
   wheel: [-14, 8, 28, 6.1], surf: [11, 10, 17, 2], convoy: [-15, 12, 19, 3.2],
   vinyl: [-9, 15, 21, .5], woofer: [10, 13, 16, 1], tear: [-10, 8, 22, 7],
@@ -29,7 +32,7 @@ export async function renderMap(index) {
   renderer.shadowMap.type = T.PCFShadowMap
   renderer.toneMapping = T.NeutralToneMapping
   renderer.toneMappingExposure = 1.04
-  const finish = createFinish(renderer, park.deckHeight ? park.lightPreset : index)
+  const finish = createFinish(renderer, park.lightPreset)
   const wet = index === 2 ? puddles(renderer, park) : null
   const sheet = document.createElement('canvas')
   const width = 560, height = 280
@@ -54,11 +57,14 @@ export async function renderMap(index) {
     ctx.drawImage(renderer.domElement, (i % 5) * width, Math.floor(i / 5) * height)
   })
   const photos = { spots: sheet.toDataURL('image/webp', 0.79) }
-  if (index >= 3) {
+  {
     // Menu photography is captured from the same scene as the drop-in.
     renderer.setSize(720, 500)
     const cover = new T.PerspectiveCamera(56, 720/500, .1, 490)
     const [x, y, z, u, h, v] = [
+      [-3, 3.45, 12, 4, 6.2, -19],
+      [3.4, 3.3, 6, -3.2, 6.45, -20],
+      [-2.3, 3.3, 6, 2, 6.6, -20],
       [-6, 3.5, 12, -4, 4.6, -23],
       [-6, 4.7, 16, 1, 6.1, -12],
       [-7, 3.3, 11, 1, 5.7, -15],
@@ -67,10 +73,14 @@ export async function renderMap(index) {
       [-10, 15, 23, 1, 3.1, -6],
       [-10, 6.7, 22, 1, 6, -4],
       [-3, 5.8, 129, 1, 9.5, 91],
-    ][index - 3]
+      [-5, 4, 19, 3, 6.8, -10],
+      [2, 5, 28, 0, 10, -13],
+      [-3.5, 5, 20, 0, 8, -20],
+    ][index]
     park.update(0, { x, z })
     cover.position.set(x,y,z)
     cover.lookAt(u,h,v)
+    wet?.render(cover)
     if (finish) finish.render(park.scene, cover, 0)
     else renderer.render(park.scene, cover)
     photos.cover = renderer.domElement.toDataURL('image/webp', .89)
