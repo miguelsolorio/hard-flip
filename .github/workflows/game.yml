@@ -1,14 +1,11 @@
 name: Hard Flip
+
+# Cloudflare Pages publishes https://hardflip.miguelsolorio.com/ directly from GitHub.
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
-    inputs:
-      dry_run:
-        description: 'Check the FTPS manifest without publishing changes'
-        type: boolean
-        default: true
 
 permissions:
   contents: read
@@ -62,28 +59,3 @@ jobs:
           name: hard-flip-game
           path: dist/
           retention-days: 1
-  # Check the destination with the exact artifact while browser tests run.
-  # This job can only preview the file list. Publishing still needs every suite.
-  preview:
-    needs: build
-    uses: miguelsolorio/miguelsolorio.com/.github/workflows/deploy-project.yml@master
-    with:
-      slug: hard-flip
-      artifact: hard-flip-game
-      dry_run: true
-    secrets:
-      FTP_SERVER: ${{ secrets.FTP_SERVER }}
-      FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
-      FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
-  deploy:
-    needs: [verify, preview]
-    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run)
-    uses: miguelsolorio/miguelsolorio.com/.github/workflows/deploy-project.yml@master
-    with:
-      slug: hard-flip
-      artifact: hard-flip-game
-      dry_run: false
-    secrets:
-      FTP_SERVER: ${{ secrets.FTP_SERVER }}
-      FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
-      FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
