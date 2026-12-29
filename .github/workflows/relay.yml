@@ -1,0 +1,36 @@
+name: Deploy Hard Flip relay
+on:
+  push:
+    branches: [main]
+    paths: ['relay/**', '.github/workflows/relay.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: hard-flip-live
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: relay
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+      - run: npm run check
+      - name: Deploy hard-flip-live
+        run: ./node_modules/.bin/wrangler deploy --name hard-flip-live
+        env:
+          CLOUDFLARE_ACCOUNT_ID: '15f508cee1898308e19d6f4cccf148ea'
+          CLOUDFLARE_API_TOKEN: ${{ secrets.HARD_FLIP_WORKER_TOKEN }}
+      - name: Verify relay health
+        run: curl -fsS --retry 4 https://hard-flip-live.miguel-solorio07.workers.dev/health | grep -F '"ok":true'
