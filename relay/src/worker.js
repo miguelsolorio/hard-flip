@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import { parsePose } from './protocol.js'
 
-const origins = new Set(['https://miguelsolorio.com', 'https://www.miguelsolorio.com'])
+const origins = new Set(['https://miguelsolorio.com', 'https://www.miguelsolorio.com', 'https://hardflip.miguelsolorio.com'])
 const loopback = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/
 const roomSize = 8
 const parkCount = 14
