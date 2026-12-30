@@ -56,6 +56,14 @@ The player count beside **Online** shows how many people are skating across all 
 
 See [Multiplayer setup](MULTIPLAYER.md) for local play, tests and deployment.
 
+## Global scores
+
+On [the hosted game](https://hardflip.miguelsolorio.com/), open **High score** and select **Global · Top 25** to compare self-reported scores across all parks. The board covers completed **2 Min Session** runs. Use left and right to switch tabs and up and down to scroll. Local records work offline and stay on your device.
+
+Finish the timer with a positive score to unlock **Share score**. Pick **New alias** to shuffle the suggested name. **Keep local** is selected by default. Only **Publish publicly** sends the generated alias, score, best combo and number of tricks landed to Signal. Entries can appear with their UTC date in the public top 25 for up to 365 days. No account, contact details, local save or multiplayer identity are included. The service uses a temporary address hash for rate limiting and hosting logs may record IP addresses.
+
+The game only contacts Signal when you open the global board or publish a run. Each post gets one attempt so a lost confirmation cannot trigger duplicate posts. You can immediately skate again, even if Signal is unavailable.
+
 ## Hard Flip FM
 
 Open **Radio** from the home screen (speaker icon on touchscreens) or **Sound & radio** from Pause. **Hip-hop** plays ten [radio edits](ART.md#hard-flip-fm) spanning UK rap, drill, dancehall and trap, with nearly 15 minutes before the station repeats. **Punk rock** plays three tracks with guitars, shouted vocals and fast drums. Skip to the next track or follow the credits to the artist's page. All audio plays offline. The credit links open in a browser when you're online.
@@ -180,6 +188,8 @@ Enter a room for 1,000 points and a blue outline on the map. Inside, follow the 
 - After a build, `npm run test:audio` checks reward progression and verifies audible offline playback, station switching, automatic track changes, saved settings and pause/resume.
 - `npm run build` writes the web build to `dist/` and regenerates `Hard-Flip.html`.
 - `npx playwright install chromium` installs the test browser.
+- After building, run `node tests/leaderboard.mjs` to exercise score sharing, consent, API failures and offline packaging. It intercepts requests locally. Set `SIGNAL_DISPOSABLE_API_PORT` to the port of a disposable Signal API on 127.0.0.1 to also test preflight, submit one score and read it back. Use an empty test database.
+- Global scores are available only on the hosted origin. Previews and standalone games keep local scores. To disable sharing in production, build and redeploy with `VITE_SIGNAL_LEADERBOARD=off`. The relay setting is independent.
 - Run `node tests/location-tour.mjs` after building to check the new locations offline and refresh the gameplay gallery (`review/locations/index.html`).
 - Run `node tests/location-motion.mjs` for consecutive gameplay frames and the north jump on Mercer St. Run `node tests/location-performance.mjs` separately to measure opening runs across the original six locations.
 - After building, `node tests/gamepad.mjs` simulates an Xbox controller in a second slot and tests menu and gameplay input, disconnect and reconnect offline.

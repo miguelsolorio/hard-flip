@@ -1,5 +1,6 @@
 import { darkroom, issues, earnsIssue, printIssue } from './issues.js'
 import { rack, briefing } from './press.js'
+import { alias, leaderboardAvailable, loadScores, publishScore } from './leaderboard.js'
 import { locations } from './locations.js'
 import { createGamepadReader } from './gamepad.js'
 import { onlineAvailable, onlineEnabled, setOnline, joinPark, leavePark, publishPose, watchPresence } from './network.js'
@@ -208,6 +209,7 @@ function hide() {
   modal = ''
 }
 function close() {
+  if (modal === 'shareScore') return showResults()
   if (modal === 'sound') radio.stop()
   if (modal === 'featureGate') {
     const index = dialog.querySelector('[data-feature]').dataset.feature
@@ -249,15 +251,18 @@ function picker(i) {
   )
   if (i === 1 && onlineAvailable) showPresence(counts)
 }
-function scores() {
+function scores(global = false) {
   modal = 'scores'
-  show(
-    'High scores',
-    '<div class="leaderboard">' + names[1].map((name,i) =>
-      stat(name,fmt(records[choices[2]][i]),i===choices[1])).join('') + '</div>',
-    true,
-    names[2][choices[2]],
-  )
+  const tabs = leaderboardAvailable ? `
+    <div class="tabs scoreTabs">
+      <button data-action="records" class="${global ? '' : 'active'}" aria-pressed="${!global}">This device</button>
+      <button data-action="global" class="${global ? 'active' : ''}" aria-pressed="${global}">Global · Top 25</button>
+    </div>` : ''
+  const local = '<div class="leaderboard">' + names[1].map((name,i) =>
+    stat(name,fmt(records[choices[2]][i]),i===choices[1])).join('') + '</div>'
+  const board = '<p class="scoreNote" role="status">Loading scores…</p><ol class="leaderboard globalScores"></ol>'
+  show('High scores', tabs + (global ? board : local), true, global ? '2 Min Session' : names[2][choices[2]])
+  if (global) loadScores(dialog.querySelector('.globalScores'), dialog.querySelector('.scoreNote'))
 }
 function guide(tab = padActive ? 2 : touchMode ? 3 : 0) {
   modal = 'guide'
@@ -474,11 +479,16 @@ function finish() {
   audio.effect(engine.state.score > previousBest ? 'record' : 'finish')
   page = 'end'
   syncPresence()
+  showResults()
+}
+function showResults(posting = false) {
   modal = 'end'
   const s = engine.state
+  const canShare = leaderboardAvailable && choices[2] === 0 && seconds <= 0 && s.score > 0 && !posting
   show(
     s.score > previousBest ? 'New high score!' : 'Run complete',
-    stat('Score', fmt(s.score)) +
+    (posting ? '<p role="status" class="scoreNote postingScore">Publishing score…</p>' : '') +
+      stat('Score', fmt(s.score)) +
       stat('Best combo', fmt(s.bestCombo)) +
       stat('Tricks landed', s.landed) +
       stat('Stars collected', s.stars + ' / 25') +
@@ -489,10 +499,30 @@ function finish() {
       '<div class="options">' +
       option('start', 'Skate again', padActive ? 'A' : 'Enter', true) +
       option('home', 'Main menu') +
+      (canShare ? option('shareScore', 'Share score', 'Global') : '') +
       '</div>',
     true,
     names[0][choices[0]] + ' / ' + names[1][choices[1]],
     false,
+  )
+}
+function shareScore() {
+  modal = 'shareScore'
+  const s = engine.state
+  show(
+    'Share score',
+    '<div class="scoreReview">' +
+      option('shuffleAlias', '<span aria-live="polite">' + alias() + '</span>', 'New alias') +
+      stat('Score', fmt(s.score)) +
+      stat('Best combo', fmt(s.bestCombo)) +
+      stat('Tricks landed', s.landed) +
+      '<p class="scoreNote">Publishing makes this alias, these stats and today’s UTC date public on the global board for up to 365 days.</p>' +
+      '<div class="options">' +
+      option('close', 'Keep local', '', true) +
+      option('publishScore', 'Publish publicly') +
+      '</div></div>',
+    true,
+    '2 Min Session',
   )
 }
 async function start() {
@@ -702,7 +732,20 @@ const handlers = {
   close,
   start,
   home,
-  records: scores,
+  records: () => scores(),
+  global: () => scores(true),
+  shareScore,
+  shuffleAlias: (_, button) => {
+    const name = button.querySelector('span')
+    name.textContent = alias(name.textContent)
+  },
+  publishScore: () => {
+    if (modal !== 'shareScore') return
+    const player = dialog.querySelector('[data-action=shuffleAlias] span').textContent
+    // Replace the confirmation before sending. Never automatically retry a public write.
+    showResults(true)
+    publishScore(dialog.querySelector('.scoreNote'), player, engine.state)
+  },
   guide: () => guide(),
   controller: () => guide(2),
   tab: guide,
@@ -988,6 +1031,10 @@ function navigate(code) {
   if (dialog.open) {
     if (code === 'Escape') {
       close()
+      return
+    }
+    if (modal === 'scores' && (code === 'ArrowUp' || code === 'ArrowDown')) {
+      dialog.querySelector('.panel').scrollBy(0, code === 'ArrowUp' ? -150 : 150)
       return
     }
     if (modal === 'map' && parkMap.navigate(code)) return

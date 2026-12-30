@@ -2227,3 +2227,56 @@ dialog:has(.leaderboard) { width:min(92vw,800px); }
   .panel:has(.locations) { padding-block:16px; }
   .panel:has(.rack.annual) { padding-block:14px; }
 }
+
+.scoreTabs button {
+  min-height: 44px;
+  font-size: clamp(15px, 4vw, 18px);
+  padding-inline: clamp(9px, 3vw, 16px);
+}
+.scoreNote {
+  margin: 14px 0;
+  font: 600 16px/1.4 Barlow, sans-serif;
+  color: #d2d2d6;
+  text-transform: none;
+}
+.globalScores {
+  margin: 0;
+  padding: 0;
+  font-variant-numeric: tabular-nums;
+}
+.globalScores .stat {
+  color: var(--blue);
+  gap: 12px;
+}
+.globalScores .stat span {
+  color: var(--paper);
+  margin-right: auto;
+  overflow-wrap: anywhere;
+}
+.postingScore {
+  color: var(--blue);
+}
+.scoreReview [data-action=shuffleAlias] {
+  width: 100%;
+  margin-bottom: 14px;
+  gap: 8px;
+  font-size: clamp(18px, 5vw, 23px);
+}
+.scoreReview [data-action=shuffleAlias] small {
+  flex: none;
+  font-size: 15px;
+}
+@media (max-height: 825px), (max-width: 610px) {
+  .panel:has([data-action=shareScore], .scoreReview, .postingScore) .stat {
+    padding-block: 2px;
+    font-size: 18px;
+  }
+  .panel:has([data-action=shareScore], .scoreReview, .postingScore) .stat b {
+    font-size: 20px;
+  }
+  .panel:has([data-action=shareScore], .scoreReview, .postingScore) .option {
+    min-height: 44px;
+    padding: 8px 12px;
+    font-size: 20px;
+  }
+}
